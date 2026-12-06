@@ -1,0 +1,6 @@
+{
+  "name": "Khitan Massal 2026 — Al-Andalus Putri",
+  "description": "Aplikasi manajemen acara, kartu kedatangan digital, dan live monitor antrean Khitan Massal 28 Desember 2026 Pesantren Islam Internasional Al-Andalus Putri & Pemdes Balekambang.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
