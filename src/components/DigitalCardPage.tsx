@@ -18,7 +18,7 @@ import {
 import { fetchParticipantCard } from '../api/gasApi';
 import type { CardData } from '../types';
 import { formatQueueNumber, formatUsia, isCheckedIn } from '../utils/helpers';
-import { InstitutionLogo, PartnerLogosStrip } from './InstitutionLogo';
+import { AllLogosStrip } from './InstitutionLogo';
 import { useToast } from './ToastProvider';
 
 interface DigitalCardPageProps {
@@ -227,40 +227,27 @@ export function DigitalCardPage({ participantId }: DigitalCardPageProps) {
           </div>
 
           <div className="px-5 pt-5 pb-6 sm:px-7 sm:pt-6 sm:pb-7">
-            {/* 1. Kop Resmi 3 Kolom */}
-            <header className="grid grid-cols-[1fr_1.15fr_1fr] items-center gap-2 sm:gap-3">
-              {/* Left: Al-Andalus */}
-              <div className="flex flex-col items-center text-center">
-                <InstitutionLogo variant="alandalus" className="h-12 w-12 sm:h-14 sm:w-14" />
-                <p className="mt-1.5 text-[9.5px] leading-[1.25] font-semibold text-[#1E293B] sm:text-[10.5px]">
-                  Pesantren Islam Internasional Al-Andalus Putri
-                </p>
-              </div>
+            {/* 1. Kop Resmi: Fokus Judul Acara + Baris Sejajar 6 Logo Lembaga */}
+            <header className="text-center">
+              <p className="text-[10px] font-bold tracking-[0.14em] text-[#0F5132] uppercase sm:text-[11px]">
+                Pesantren Islam Internasional Al-Andalus Putri
+              </p>
+              <p className="mt-1 text-xl leading-tight font-extrabold tracking-tight text-[#064E3B] sm:text-2xl">
+                KHITAN MASSAL 2026
+              </p>
+              <div className="mx-auto my-1.5 h-[2px] w-16 bg-[#D97706]" />
+              <p className="text-xs font-bold tracking-wider text-[#B45309] sm:text-[13px]">
+                SENIN, 28 DESEMBER 2026
+              </p>
+              <p className="mt-1 text-[10.5px] leading-snug font-medium text-[#475569] sm:text-[11px]">
+                Bekerja sama dengan Pemerintah Desa Balekambang, Yayasan Islam Al-Furqon Magelang &amp; Mitra
+              </p>
 
-              {/* Center: Event Title */}
-              <div className="flex flex-col items-center justify-center px-1 text-center">
-                <p className="text-[15px] leading-tight font-extrabold tracking-tight text-[#064E3B] sm:text-[19px]">
-                  KHITAN MASSAL
-                </p>
-                <div className="my-1 h-[2px] w-12 bg-[#D97706]" />
-                <p className="text-[10.5px] font-bold tracking-wider text-[#B45309] sm:text-xs">
-                  28 DESEMBER 2026
-                </p>
-              </div>
-
-              {/* Right: Kab. Bogor */}
-              <div className="flex flex-col items-center text-center">
-                <InstitutionLogo variant="bogor" className="h-12 w-12 sm:h-14 sm:w-14" />
-                <p className="mt-1.5 text-[9px] leading-[1.25] font-semibold text-[#1E293B] sm:text-[10px]">
-                  Pemerintah Desa Balekambang, Kecamatan Jonggol, Kabupaten Bogor
-                </p>
+              {/* Baris Sejajar 6 Logo Resmi */}
+              <div className="mt-3.5 border-t border-[#F1F5F9] pt-3">
+                <AllLogosStrip surface="light" size="xs" />
               </div>
             </header>
-
-            {/* Integrated 4 Partner Logos inside Kop Resmi Header */}
-            <div className="mt-3.5 border-t border-[#F1F5F9] pt-3">
-              <PartnerLogosStrip surface="light" size="sm" showCaption />
-            </div>
 
             {/* Double Horizontal Line (Emerald & Gold) */}
             <div className="mt-3.5 space-y-[3px]">
@@ -393,8 +380,8 @@ export function DigitalCardPage({ participantId }: DigitalCardPageProps) {
                 </span>{' '}
                 bekerja sama dengan{' '}
                 <span className="font-semibold text-[#334155]">
-                  Pemerintah Desa Balekambang, Yayasan Al Furqon Magelang &amp; Rumah Sakit Nur
-                  Hidayah Yogyakarta.
+                  Pemerintah Desa Balekambang, Yayasan Islam Al-Furqon Magelang, Rumah Sakit Nur
+                  Hidayah Yogyakarta, Markaz &amp; Kreatif.
                 </span>
               </p>
             </footer>

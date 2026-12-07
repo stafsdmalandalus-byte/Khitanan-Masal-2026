@@ -16,7 +16,7 @@ import { fetchParticipants } from '../api/gasApi';
 import type { Participant } from '../types';
 import { exportParticipantsCsv, isCheckedIn, isWaSent } from '../utils/helpers';
 import { CheckinTab } from './CheckinTab';
-import { InstitutionLogo, PartnerLogosStrip } from './InstitutionLogo';
+import { AllLogosStrip, InstitutionLogo } from './InstitutionLogo';
 import { MedicalControlTab } from './MedicalControlTab';
 import { ADMIN_SESSION_KEY, PinLogin } from './PinLogin';
 import { useToast } from './ToastProvider';
@@ -166,18 +166,17 @@ export function DashboardPage() {
       {/* Institutional Dashboard Header */}
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-xs">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
-          {/* Brand Zone: Al-Andalus + Kab. Bogor + Title */}
+          {/* Brand Zone: Focused Title + Main Emblem */}
           <div className="flex min-w-0 items-center gap-3">
-            <div className="flex shrink-0 items-center gap-2">
+            <div className="flex shrink-0 items-center">
               <InstitutionLogo variant="alandalus" className="h-9 w-9 sm:h-10 sm:w-10" />
-              <InstitutionLogo variant="bogor" className="hidden h-9 w-9 sm:block sm:h-10 sm:w-10" />
             </div>
             <div className="min-w-0">
               <h1 className="truncate text-sm font-extrabold tracking-tight text-[#064E3B] sm:text-lg">
                 Panel Panitia Khitan Massal 2026
               </h1>
               <p className="hidden truncate text-xs text-slate-500 sm:block">
-                Pesantren Islam Internasional Al-Andalus Putri · 28 Desember 2026
+                Pesantren Islam Internasional Al-Andalus Putri · Pemdes Balekambang &amp; Mitra
                 {lastSyncedAt ? ` · Auto-sinkron ${lastSyncedAt} WIB` : ''}
               </p>
             </div>
@@ -229,21 +228,18 @@ export function DashboardPage() {
           </div>
         </div>
 
-        {/* Desktop Partner Logos Sub-Strip Inside Header */}
+        {/* Desktop Unified 6-Logo Sub-Strip Inside Header */}
         <div className="hidden border-t border-slate-100 bg-slate-50/70 sm:block">
-          <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-6 py-2">
-            <span className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase whitespace-nowrap">
-              Mitra &amp; Penyelenggara Bersama
-            </span>
-            <PartnerLogosStrip surface="light" size="sm" />
+          <div className="mx-auto flex max-w-7xl items-center justify-center px-6 py-2">
+            <AllLogosStrip surface="light" size="xs" />
           </div>
         </div>
       </header>
 
       <main className="mx-auto max-w-7xl space-y-5 px-4 py-5 sm:px-6 sm:py-6">
-        {/* Mobile Partner Logos Strip (Non-sticky to preserve mobile viewport space) */}
+        {/* Mobile Unified 6-Logo Strip (Non-sticky to preserve mobile viewport space) */}
         <div className="rounded-2xl border border-slate-200 bg-white px-3 py-2.5 sm:hidden">
-          <PartnerLogosStrip surface="light" size="sm" showCaption />
+          <AllLogosStrip surface="light" size="xs" />
         </div>
         {/* Error Notice */}
         {error && (

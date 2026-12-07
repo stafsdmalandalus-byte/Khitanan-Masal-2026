@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Delete, Lock, ShieldCheck } from 'lucide-react';
-import { InstitutionLogo, PartnerLogosStrip } from './InstitutionLogo';
+import { AllLogosStrip } from './InstitutionLogo';
 
 interface PinLoginProps {
   onSuccess: () => void;
@@ -62,24 +62,18 @@ export function PinLogin({ onSuccess }: PinLoginProps) {
         </div>
 
         <div className="p-6 sm:p-8">
-          {/* Dual Institution Logos + 4 Partner Logos */}
-          <div className="flex items-center justify-center gap-5">
-            <InstitutionLogo variant="alandalus" className="h-14 w-14" />
-            <div className="h-10 w-px bg-slate-200" />
-            <InstitutionLogo variant="bogor" className="h-14 w-14" />
-          </div>
-
-          <div className="mt-3.5 border-y border-slate-100 py-3">
-            <PartnerLogosStrip surface="light" size="sm" />
-          </div>
-
-          <div className="mt-5 text-center">
-            <h1 className="text-xl font-extrabold tracking-tight text-slate-900">
+          {/* Focused Title + Unified 6-Logo Row */}
+          <div className="text-center">
+            <h1 className="text-xl font-extrabold tracking-tight text-[#064E3B]">
               Panel Panitia Khitan Massal 2026
             </h1>
-            <p className="mt-1 text-sm text-slate-500">
-              Pesantren Islam Internasional Al-Andalus Putri · 28 Desember 2026
+            <p className="mt-1 text-xs leading-relaxed text-slate-500">
+              Pesantren Islam Internasional Al-Andalus Putri · Bekerja sama dengan Pemdes Balekambang &amp; Mitra
             </p>
+          </div>
+
+          <div className="mt-4 border-y border-slate-100 py-3">
+            <AllLogosStrip surface="light" size="xs" />
           </div>
 
           <form onSubmit={handleSubmit} className="mt-6">
@@ -181,8 +175,7 @@ export function PinLogin({ onSuccess }: PinLoginProps) {
       </div>
 
       <p className="mt-6 text-center text-xs text-slate-400">
-        Khusus Panitia Resmi · Pesantren Islam Internasional Al-Andalus Putri &amp; Pemdes
-        Balekambang
+        Khusus Panitia Resmi · Pesantren Islam Internasional Al-Andalus Putri &amp; Pemdes Balekambang
       </p>
     </main>
   );
