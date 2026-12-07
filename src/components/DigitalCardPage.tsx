@@ -18,7 +18,7 @@ import {
 import { fetchParticipantCard } from '../api/gasApi';
 import type { CardData } from '../types';
 import { formatQueueNumber, formatUsia, isCheckedIn } from '../utils/helpers';
-import { InstitutionLogo } from './InstitutionLogo';
+import { InstitutionLogo, PartnerLogosStrip } from './InstitutionLogo';
 import { useToast } from './ToastProvider';
 
 interface DigitalCardPageProps {
@@ -257,8 +257,13 @@ export function DigitalCardPage({ participantId }: DigitalCardPageProps) {
               </div>
             </header>
 
+            {/* Integrated 4 Partner Logos inside Kop Resmi Header */}
+            <div className="mt-3.5 border-t border-[#F1F5F9] pt-3">
+              <PartnerLogosStrip surface="light" size="sm" showCaption />
+            </div>
+
             {/* Double Horizontal Line (Emerald & Gold) */}
-            <div className="mt-4 space-y-[3px]">
+            <div className="mt-3.5 space-y-[3px]">
               <div className="h-[2.5px] w-full bg-[#0F5132]" />
               <div className="h-[1.5px] w-full bg-[#D97706]" />
             </div>

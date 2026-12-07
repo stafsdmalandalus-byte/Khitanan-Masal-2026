@@ -2,6 +2,10 @@ import type { ActionStatus, MedicalCheckResult, MedicalWarningItem, Participant 
 
 export const LOGO_AL_ANDALUS = '/assets/aistudio/image_5efbdc2d.png';
 export const LOGO_KAB_BOGOR = '/assets/aistudio/image_dbbb1771.png';
+export const LOGO_YIAF = '/assets/aistudio/YIAF_6bf6b3fe.png';
+export const LOGO_NUR_HIDAYAH = '/assets/aistudio/NUR_HIDAYAH_BARU_5e8e1025.png';
+export const LOGO_MARKAZ = '/assets/aistudio/000_Markaz_Putih_a8f778c8.png';
+export const LOGO_KREATIF = '/assets/aistudio/IMG_2508_5a3369df.PNG';
 
 const IGNORED_MEDICAL_VALUES = new Set([
   '',

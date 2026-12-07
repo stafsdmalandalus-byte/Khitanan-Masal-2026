@@ -1,10 +1,21 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AlertCircle, CheckCircle2, Clock, Stethoscope, Users, Volume2, VolumeX } from 'lucide-react';
+import {
+  AlertCircle,
+  CheckCircle2,
+  Clock,
+  Maximize2,
+  Minimize2,
+  Stethoscope,
+  Users,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
 import { fetchMonitorStats } from '../api/gasApi';
 import type { MonitorStats } from '../types';
 import { announceQueueCall, playMonitorChime } from '../utils/audio';
 import { formatQueueNumber } from '../utils/helpers';
-import { InstitutionLogo } from './InstitutionLogo';
+import { InstitutionLogo, PartnerLogosStrip } from './InstitutionLogo';
+import { useToast } from './ToastProvider';
 
 function getWibClock() {
   const now = new Date();
@@ -30,12 +41,16 @@ function getWibClock() {
 }
 
 export function LiveMonitorPage() {
+  const { showToast } = useToast();
   const [stats, setStats] = useState<MonitorStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [clock, setClock] = useState(getWibClock);
   const [lastUpdated, setLastUpdated] = useState<string>('');
   const [soundEnabled, setSoundEnabled] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState<boolean>(() =>
+    typeof document !== 'undefined' ? Boolean(document.fullscreenElement) : false
+  );
 
   const soundEnabledRef = useRef(false);
   const knownActiveKeysRef = useRef<Set<string> | null>(null);
@@ -43,6 +58,56 @@ export function LiveMonitorPage() {
   useEffect(() => {
     soundEnabledRef.current = soundEnabled;
   }, [soundEnabled]);
+
+  useEffect(() => {
+    const syncFullscreen = () => {
+      const doc = document as Document & { webkitFullscreenElement?: Element | null };
+      setIsFullscreen(Boolean(doc.fullscreenElement || doc.webkitFullscreenElement));
+    };
+
+    document.addEventListener('fullscreenchange', syncFullscreen);
+    document.addEventListener('webkitfullscreenchange', syncFullscreen);
+    return () => {
+      document.removeEventListener('fullscreenchange', syncFullscreen);
+      document.removeEventListener('webkitfullscreenchange', syncFullscreen);
+    };
+  }, []);
+
+  const toggleFullscreen = async () => {
+    const doc = document as Document & {
+      webkitFullscreenElement?: Element | null;
+      webkitExitFullscreen?: () => Promise<void> | void;
+    };
+    const rootEl = document.documentElement as HTMLElement & {
+      webkitRequestFullscreen?: () => Promise<void> | void;
+    };
+
+    try {
+      if (!doc.fullscreenElement && !doc.webkitFullscreenElement) {
+        if (rootEl.requestFullscreen) {
+          await rootEl.requestFullscreen();
+        } else if (rootEl.webkitRequestFullscreen) {
+          await rootEl.webkitRequestFullscreen();
+        } else {
+          showToast({
+            type: 'info',
+            title: 'Gunakan tombol F11',
+            message: 'Browser perangkat ini membatasi layar penuh otomatis. Tekan F11 pada keyboard.',
+          });
+        }
+      } else if (doc.exitFullscreen) {
+        await doc.exitFullscreen();
+      } else if (doc.webkitExitFullscreen) {
+        await doc.webkitExitFullscreen();
+      }
+    } catch {
+      showToast({
+        type: 'info',
+        title: 'Tidak dapat membuka layar penuh otomatis',
+        message: 'Silakan tekan tombol F11 di keyboard untuk masuk/keluar mode layar penuh.',
+      });
+    }
+  };
 
   const toggleSound = () => {
     const next = !soundEnabled;
@@ -136,27 +201,49 @@ export function LiveMonitorPage() {
             </p>
           </div>
 
-          {/* Right: Sound Toggle + Live Indicator + Real-Time WIB Clock + Kab. Bogor Logo */}
-          <div className="flex items-center gap-3 sm:gap-4">
-            <button
-              type="button"
-              onClick={toggleSound}
-              title={
-                soundEnabled
-                  ? 'Matikan suara panggilan antrean'
-                  : 'Aktifkan chime & suara panggilan antrean'
-              }
-              className={`inline-flex min-h-[40px] items-center gap-2 rounded-xl px-3 py-2 text-xs font-bold transition-colors whitespace-nowrap ${
-                soundEnabled
-                  ? 'bg-amber-400 text-[#064E3B] hover:bg-amber-300'
-                  : 'bg-emerald-950/70 text-emerald-100 ring-1 ring-emerald-700/70 hover:bg-emerald-900'
-              }`}
-            >
-              {soundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
-              <span className="hidden md:inline">
-                {soundEnabled ? 'Suara Aktif' : 'Suara Senyap'}
-              </span>
-            </button>
+          {/* Right: Fullscreen + Sound Toggle + Live Indicator + Real-Time WIB Clock + Kab. Bogor Logo */}
+          <div className="flex items-center gap-2.5 sm:gap-3.5">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={toggleSound}
+                title={
+                  soundEnabled
+                    ? 'Matikan suara panggilan antrean'
+                    : 'Aktifkan chime & suara panggilan antrean'
+                }
+                className={`inline-flex min-h-[40px] items-center gap-2 rounded-xl px-3 py-2 text-xs font-bold transition-colors whitespace-nowrap ${
+                  soundEnabled
+                    ? 'bg-amber-400 text-[#064E3B] hover:bg-amber-300'
+                    : 'bg-emerald-950/70 text-emerald-100 ring-1 ring-emerald-700/70 hover:bg-emerald-900'
+                }`}
+              >
+                {soundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+                <span className="hidden xl:inline">
+                  {soundEnabled ? 'Suara Aktif' : 'Suara Senyap'}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={toggleFullscreen}
+                title={isFullscreen ? 'Keluar dari Layar Penuh (Esc)' : 'Tampilkan Layar Penuh (Fullscreen)'}
+                className={`inline-flex min-h-[40px] items-center gap-2 rounded-xl px-3 py-2 text-xs font-bold transition-colors whitespace-nowrap ${
+                  isFullscreen
+                    ? 'bg-white text-[#064E3B] hover:bg-emerald-50'
+                    : 'bg-emerald-950/70 text-emerald-100 ring-1 ring-emerald-700/70 hover:bg-emerald-900'
+                }`}
+              >
+                {isFullscreen ? (
+                  <Minimize2 className="h-4 w-4" />
+                ) : (
+                  <Maximize2 className="h-4 w-4" />
+                )}
+                <span className="hidden xl:inline">
+                  {isFullscreen ? 'Keluar Penuh' : 'Layar Penuh'}
+                </span>
+              </button>
+            </div>
 
             <div className="text-right">
               <div className="inline-flex items-center gap-2 rounded-lg bg-emerald-950/70 px-3 py-1 text-xs font-bold tracking-wider text-emerald-300">
@@ -172,6 +259,14 @@ export function LiveMonitorPage() {
               <InstitutionLogo variant="bogor" className="h-full w-full" />
             </div>
           </div>
+        </div>
+
+        {/* Integrated 4 Partner Logos Strip in TV Header */}
+        <div className="mx-auto mt-3.5 flex max-w-[1600px] flex-wrap items-center justify-center gap-3 border-t border-emerald-800/80 pt-3">
+          <span className="text-[11px] font-semibold tracking-wider text-emerald-200 uppercase">
+            Bekerja Sama &amp; Didukung Oleh:
+          </span>
+          <PartnerLogosStrip surface="dark" size="sm" />
         </div>
       </header>
 

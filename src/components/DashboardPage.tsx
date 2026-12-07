@@ -16,7 +16,7 @@ import { fetchParticipants } from '../api/gasApi';
 import type { Participant } from '../types';
 import { exportParticipantsCsv, isCheckedIn, isWaSent } from '../utils/helpers';
 import { CheckinTab } from './CheckinTab';
-import { InstitutionLogo } from './InstitutionLogo';
+import { InstitutionLogo, PartnerLogosStrip } from './InstitutionLogo';
 import { MedicalControlTab } from './MedicalControlTab';
 import { ADMIN_SESSION_KEY, PinLogin } from './PinLogin';
 import { useToast } from './ToastProvider';
@@ -228,9 +228,23 @@ export function DashboardPage() {
             </button>
           </div>
         </div>
+
+        {/* Desktop Partner Logos Sub-Strip Inside Header */}
+        <div className="hidden border-t border-slate-100 bg-slate-50/70 sm:block">
+          <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-6 py-2">
+            <span className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase whitespace-nowrap">
+              Mitra &amp; Penyelenggara Bersama
+            </span>
+            <PartnerLogosStrip surface="light" size="sm" />
+          </div>
+        </div>
       </header>
 
       <main className="mx-auto max-w-7xl space-y-5 px-4 py-5 sm:px-6 sm:py-6">
+        {/* Mobile Partner Logos Strip (Non-sticky to preserve mobile viewport space) */}
+        <div className="rounded-2xl border border-slate-200 bg-white px-3 py-2.5 sm:hidden">
+          <PartnerLogosStrip surface="light" size="sm" showCaption />
+        </div>
         {/* Error Notice */}
         {error && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3.5 text-sm text-red-800">

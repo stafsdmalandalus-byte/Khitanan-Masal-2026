@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Delete, Lock, ShieldCheck } from 'lucide-react';
-import { InstitutionLogo } from './InstitutionLogo';
+import { InstitutionLogo, PartnerLogosStrip } from './InstitutionLogo';
 
 interface PinLoginProps {
   onSuccess: () => void;
@@ -62,11 +62,15 @@ export function PinLogin({ onSuccess }: PinLoginProps) {
         </div>
 
         <div className="p-6 sm:p-8">
-          {/* Dual Institution Logos */}
+          {/* Dual Institution Logos + 4 Partner Logos */}
           <div className="flex items-center justify-center gap-5">
             <InstitutionLogo variant="alandalus" className="h-14 w-14" />
             <div className="h-10 w-px bg-slate-200" />
             <InstitutionLogo variant="bogor" className="h-14 w-14" />
+          </div>
+
+          <div className="mt-3.5 border-y border-slate-100 py-3">
+            <PartnerLogosStrip surface="light" size="sm" />
           </div>
 
           <div className="mt-5 text-center">
