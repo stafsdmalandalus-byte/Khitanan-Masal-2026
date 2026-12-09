@@ -50,10 +50,17 @@ export function CheckinTab({
 
   // QR Scanner state
   const scannerRef = useRef<Html5Qrcode | null>(null);
+  const participantsRef = useRef<Participant[]>(participants);
+  const startSeqRef = useRef(0);
   const [cameraActive, setCameraActive] = useState(false);
   const [cameraStarting, setCameraStarting] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
+  const [userPausedCamera, setUserPausedCamera] = useState(false);
   const lastScannedRef = useRef<string>('');
+
+  useEffect(() => {
+    participantsRef.current = participants;
+  }, [participants]);
 
   // Autocomplete search state
   const [query, setQuery] = useState('');
@@ -89,9 +96,12 @@ export function CheckinTab({
   }, [participants, query]);
 
   const stopScanner = useCallback(async () => {
+    startSeqRef.current += 1;
     const instance = scannerRef.current;
+    scannerRef.current = null;
     if (!instance) {
       setCameraActive(false);
+      setCameraStarting(false);
       return;
     }
     try {
@@ -102,21 +112,10 @@ export function CheckinTab({
     } catch {
       // Ignore cleanup errors when camera is already stopped
     } finally {
-      scannerRef.current = null;
       setCameraActive(false);
       setCameraStarting(false);
     }
   }, []);
-
-  // Ensure camera always stops on unmount or when switching to search mode
-  useEffect(() => {
-    if (inputMode !== 'qr') {
-      stopScanner();
-    }
-    return () => {
-      stopScanner();
-    };
-  }, [inputMode, stopScanner]);
 
   const handleQrDecoded = useCallback(
     (decodedText: string) => {
@@ -124,7 +123,7 @@ export function CheckinTab({
       if (!extractedId || extractedId === lastScannedRef.current) return;
       lastScannedRef.current = extractedId;
 
-      const found = participants.find(
+      const found = participantsRef.current.find(
         (p) => p.id.trim().toUpperCase() === extractedId.toUpperCase()
       );
 
@@ -148,19 +147,23 @@ export function CheckinTab({
         }, 2200);
       }
     },
-    [participants, showToast, stopScanner]
+    [showToast, stopScanner]
   );
 
-  const startScanner = async () => {
-    if (cameraActive || cameraStarting) return;
+  const startScanner = useCallback(async () => {
+    if (scannerRef.current?.isScanning) return;
+    const mySeq = ++startSeqRef.current;
     setCameraError(null);
     setCameraStarting(true);
     lastScannedRef.current = '';
 
     try {
-      await stopScanner();
       // Wait one paint frame so #qr-reader-container is visibly laid out with non-zero width
       await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
+      if (startSeqRef.current !== mySeq) return;
+
+      const containerEl = document.getElementById('qr-reader-container');
+      if (!containerEl) return;
 
       const html5QrCode = new Html5Qrcode('qr-reader-container');
       scannerRef.current = html5QrCode;
@@ -183,22 +186,62 @@ export function CheckinTab({
           // Continuous scan frame miss — ignore
         }
       );
+
+      // If unmounted or stopped while camera was still initializing, release stream immediately
+      if (startSeqRef.current !== mySeq) {
+        try {
+          if (html5QrCode.isScanning) await html5QrCode.stop();
+          html5QrCode.clear();
+        } catch {
+          // ignore
+        }
+        return;
+      }
+
       setCameraActive(true);
     } catch (err) {
+      if (startSeqRef.current !== mySeq) return;
       const msg =
         err instanceof Error
           ? err.message
           : 'Kamera tidak dapat diakses. Pastikan izin kamera telah diaktifkan.';
       setCameraError(
         msg.includes('NotAllowedError') || msg.toLowerCase().includes('permission')
-          ? 'Izin kamera ditolak oleh browser. Aktifkan izin kamera atau gunakan tab Pencarian Nama.'
+          ? 'Izin kamera ditolak oleh browser. Aktifkan izin kamera lalu tekan Aktifkan Kamera QR, atau gunakan Pencarian Nama.'
           : 'Kamera belakang tidak tersedia atau sedang dipakai aplikasi lain. Anda dapat menggunakan Pencarian Nama.'
       );
       scannerRef.current = null;
       setCameraActive(false);
     } finally {
-      setCameraStarting(false);
+      if (startSeqRef.current === mySeq) {
+        setCameraStarting(false);
+      }
     }
+  }, [handleQrDecoded]);
+
+  // Auto-activate camera whenever officer is in QR mode with no participant currently being verified
+  useEffect(() => {
+    if (inputMode === 'qr' && !selectedId && !userPausedCamera) {
+      startScanner();
+    } else {
+      stopScanner();
+    }
+    return () => {
+      stopScanner();
+    };
+  }, [inputMode, selectedId, userPausedCamera, startScanner, stopScanner]);
+
+  const handleManualEnableCamera = () => {
+    setUserPausedCamera(false);
+    setCameraError(null);
+    if (inputMode === 'qr' && !selectedId) {
+      startScanner();
+    }
+  };
+
+  const handleManualDisableCamera = () => {
+    setUserPausedCamera(true);
+    stopScanner();
   };
 
   const handleSelectFromSearch = (peserta: Participant) => {
@@ -270,7 +313,10 @@ export function CheckinTab({
         <div className="mt-4 grid grid-cols-2 gap-1.5 rounded-xl bg-slate-100 p-1">
           <button
             type="button"
-            onClick={() => setInputMode('qr')}
+            onClick={() => {
+              setUserPausedCamera(false);
+              setInputMode('qr');
+            }}
             className={`flex min-h-[42px] items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-bold transition-colors whitespace-nowrap ${
               inputMode === 'qr'
                 ? 'bg-white text-[#0F5132] shadow-xs'
@@ -329,14 +375,14 @@ export function CheckinTab({
               {!cameraActive ? (
                 <button
                   type="button"
-                  onClick={startScanner}
+                  onClick={handleManualEnableCamera}
                   disabled={cameraStarting}
                   className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-[#0F5132] px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-[#064E3B] disabled:opacity-60"
                 >
                   {cameraStarting ? (
                     <>
                       <Loader2 className="h-4 w-4 animate-spin" />
-                      Membuka Kamera...
+                      Membuka Kamera Otomatis...
                     </>
                   ) : (
                     <>
@@ -348,11 +394,11 @@ export function CheckinTab({
               ) : (
                 <button
                   type="button"
-                  onClick={stopScanner}
+                  onClick={handleManualDisableCamera}
                   className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-bold text-slate-700 transition-colors hover:bg-slate-50"
                 >
                   <CameraOff className="h-4 w-4" />
-                  Matikan Kamera
+                  Matikan Kamera Sementara
                 </button>
               )}
             </div>
