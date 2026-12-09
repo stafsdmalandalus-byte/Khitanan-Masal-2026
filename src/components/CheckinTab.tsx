@@ -12,7 +12,7 @@ import {
   User,
   X,
 } from 'lucide-react';
-import { checkinParticipant } from '../api/gasApi';
+import { checkinParticipant } from '../api/dataService';
 import type { Participant } from '../types';
 import { playScanBeep } from '../utils/audio';
 import {

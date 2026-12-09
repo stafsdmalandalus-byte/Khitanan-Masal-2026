@@ -9,7 +9,7 @@ import {
   Search,
   UserCheck,
 } from 'lucide-react';
-import { markWaSent } from '../api/gasApi';
+import { markWaSent } from '../api/dataService';
 import type { Participant } from '../types';
 import { buildWhatsappUrl, isWaSent, normalizeWaPhone } from '../utils/helpers';
 import { ConfirmModal } from './ConfirmModal';

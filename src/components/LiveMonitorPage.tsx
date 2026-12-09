@@ -10,9 +10,14 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import { fetchMonitorStats } from '../api/gasApi';
+import {
+  fetchMonitorStats,
+  isSupabaseEnabled,
+  subscribePesertaRealtime,
+} from '../api/dataService';
 import type { MonitorStats } from '../types';
 import { announceQueueCall, playMonitorChime } from '../utils/audio';
+import { getCachedMonitorStats } from '../utils/cache';
 import { formatQueueNumber } from '../utils/helpers';
 import { AllLogosStrip } from './InstitutionLogo';
 import { useToast } from './ToastProvider';
@@ -42,8 +47,8 @@ function getWibClock() {
 
 export function LiveMonitorPage() {
   const { showToast } = useToast();
-  const [stats, setStats] = useState<MonitorStats | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [stats, setStats] = useState<MonitorStats | null>(() => getCachedMonitorStats());
+  const [loading, setLoading] = useState<boolean>(() => getCachedMonitorStats() === null);
   const [error, setError] = useState<string | null>(null);
   const [clock, setClock] = useState(getWibClock);
   const [lastUpdated, setLastUpdated] = useState<string>('');
@@ -149,19 +154,28 @@ export function LiveMonitorPage() {
   }, []);
 
   useEffect(() => {
-    loadMonitorData(true);
+    loadMonitorData(stats === null);
+
+    // Real-time instant push via Supabase when enabled (<1s TV updates)
+    const unsubscribe = subscribePesertaRealtime(() => {
+      loadMonitorData(false);
+    });
+
+    const pollMs = isSupabaseEnabled ? 30000 : 12000;
     const pollInterval = window.setInterval(() => {
       loadMonitorData(false);
-    }, 12000);
+    }, pollMs);
 
     const clockInterval = window.setInterval(() => {
       setClock(getWibClock());
     }, 1000);
 
     return () => {
+      unsubscribe();
       window.clearInterval(pollInterval);
       window.clearInterval(clockInterval);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loadMonitorData]);
 
   const total = stats?.total ?? 0;
@@ -436,7 +450,7 @@ export function LiveMonitorPage() {
               ANTREAN BERIKUTNYA — MOHON BERSIAP
             </h2>
             <span className="text-[11px] font-medium text-emerald-200 sm:text-xs">
-              Auto-refresh tiap 12 detik
+              {isSupabaseEnabled ? 'Pembaruan Real-time Aktif' : 'Auto-refresh tiap 12 detik'}
               {lastUpdated ? ` · Sinkron terakhir ${lastUpdated} WIB` : ''}
             </span>
           </div>

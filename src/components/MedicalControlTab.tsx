@@ -10,7 +10,7 @@ import {
   Stethoscope,
   X,
 } from 'lucide-react';
-import { updateTindakanStatus } from '../api/gasApi';
+import { updateTindakanStatus } from '../api/dataService';
 import type { ActionStatus, Participant } from '../types';
 import {
   checkMedicalWarnings,
@@ -95,25 +95,31 @@ export function MedicalControlTab({
   }, [presentParticipants, filter, onlyMedical, search]);
 
   const performStatusUpdate = async (participant: Participant, nextStatus: ActionStatus) => {
+    const previousStatus = participant.statusTindakan;
+
+    // Optimistic UI: update card immediately in 0ms so medical desk never waits
+    onUpdateLocalParticipant(participant.id, { statusTindakan: nextStatus });
+    setPendingChange(null);
+    setEditDoneParticipant(null);
     setUpdatingId(participant.id);
+
     try {
       await updateTindakanStatus(participant.id, nextStatus);
-      onUpdateLocalParticipant(participant.id, { statusTindakan: nextStatus });
       showToast({
         type: 'success',
         title: `Status diperbarui: ${nextStatus}`,
         message: `No. Urut ${formatQueueNumber(participant.noUrut)} — ${participant.namaAnak}`,
       });
     } catch (err) {
+      // Rollback to previous status if backend write fails
+      onUpdateLocalParticipant(participant.id, { statusTindakan: previousStatus });
       showToast({
         type: 'error',
-        title: 'Gagal memperbarui status',
-        message: err instanceof Error ? err.message : 'Silakan periksa koneksi dan coba lagi.',
+        title: 'Gagal menyimpan perubahan status',
+        message: err instanceof Error ? err.message : 'Status dikembalikan. Periksa koneksi lalu coba lagi.',
       });
     } finally {
       setUpdatingId(null);
-      setPendingChange(null);
-      setEditDoneParticipant(null);
     }
   };
 

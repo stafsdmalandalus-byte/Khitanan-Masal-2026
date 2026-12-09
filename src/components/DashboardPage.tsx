@@ -3,7 +3,9 @@ import {
   AlertCircle,
   CheckCircle2,
   ClipboardCheck,
+  CloudDownload,
   Download,
+  Loader2,
   LogOut,
   MessageCircle,
   Monitor,
@@ -12,8 +14,14 @@ import {
   Stethoscope,
   Users,
 } from 'lucide-react';
-import { fetchParticipants } from '../api/gasApi';
+import {
+  fetchParticipants,
+  isSupabaseEnabled,
+  subscribePesertaRealtime,
+  syncSheetsToSupabase,
+} from '../api/dataService';
 import type { Participant } from '../types';
+import { getCachedParticipants, setCachedParticipants } from '../utils/cache';
 import { exportParticipantsCsv, isCheckedIn, isWaSent } from '../utils/helpers';
 import { CheckinTab } from './CheckinTab';
 import { AllLogosStrip, InstitutionLogo } from './InstitutionLogo';
@@ -35,9 +43,12 @@ export function DashboardPage() {
   });
 
   const [activeTab, setActiveTab] = useState<DashboardTab>('wa');
-  const [participants, setParticipants] = useState<Participant[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [participants, setParticipants] = useState<Participant[]>(
+    () => getCachedParticipants() ?? []
+  );
+  const [loading, setLoading] = useState<boolean>(() => getCachedParticipants() === null);
   const [refreshing, setRefreshing] = useState(false);
+  const [syncingSheets, setSyncingSheets] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [lastSyncedAt, setLastSyncedAt] = useState<string>('');
 
@@ -56,7 +67,7 @@ export function DashboardPage() {
     async (mode: 'initial' | 'manual' | 'silent' = 'initial') => {
       if (mode === 'manual') {
         setRefreshing(true);
-      } else if (mode === 'initial') {
+      } else if (mode === 'initial' && participants.length === 0) {
         setLoading(true);
       }
       if (mode !== 'silent') {
@@ -71,7 +82,7 @@ export function DashboardPage() {
           showToast({
             type: 'success',
             title: 'Data berhasil diperbarui',
-            message: `${list.length} data peserta tersinkronisasi dari server.`,
+            message: `${list.length} data peserta tersinkronisasi.`,
           });
         }
       } catch (err) {
@@ -87,26 +98,58 @@ export function DashboardPage() {
           });
         }
       } finally {
-        if (mode === 'initial') setLoading(false);
+        setLoading(false);
         if (mode === 'manual') setRefreshing(false);
       }
     },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [showToast]
   );
 
   useEffect(() => {
     if (!authenticated) return;
-    loadData('initial');
+    loadData(participants.length > 0 ? 'silent' : 'initial');
 
-    // Silent auto-sync every 15s while tab is visible so registration & medical desks stay aligned
+    // Real-time push via Supabase when enabled + gentle background fallback poll
+    const unsubscribe = subscribePesertaRealtime(() => {
+      loadData('silent');
+    });
+
+    const pollMs = isSupabaseEnabled ? 30000 : 15000;
     const interval = window.setInterval(() => {
       if (document.visibilityState === 'visible') {
         loadData('silent');
       }
-    }, 15000);
+    }, pollMs);
 
-    return () => window.clearInterval(interval);
+    return () => {
+      unsubscribe();
+      window.clearInterval(interval);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authenticated, loadData]);
+
+  const handleSyncFromSheets = async () => {
+    if (!isSupabaseEnabled || syncingSheets) return;
+    setSyncingSheets(true);
+    try {
+      const { totalSynced, newlyAdded } = await syncSheetsToSupabase();
+      await loadData('silent');
+      showToast({
+        type: 'success',
+        title: 'Sinkronisasi Sheets selesai',
+        message: `${totalSynced} peserta diproses (${newlyAdded} pendaftar baru ditambahkan ke database cepat).`,
+      });
+    } catch (err) {
+      showToast({
+        type: 'error',
+        title: 'Gagal menarik data dari Sheets',
+        message: err instanceof Error ? err.message : 'Periksa koneksi internet lalu coba lagi.',
+      });
+    } finally {
+      setSyncingSheets(false);
+    }
+  };
 
   const handleExportCsv = () => {
     if (participants.length === 0) {
@@ -126,9 +169,11 @@ export function DashboardPage() {
   };
 
   const handleUpdateLocalParticipant = useCallback((id: string, patch: Partial<Participant>) => {
-    setParticipants((prev) =>
-      prev.map((item) => (item.id === id ? { ...item, ...patch } : item))
-    );
+    setParticipants((prev) => {
+      const next = prev.map((item) => (item.id === id ? { ...item, ...patch } : item));
+      setCachedParticipants(next);
+      return next;
+    });
   }, []);
 
   const handleLogout = () => {
@@ -184,6 +229,23 @@ export function DashboardPage() {
 
           {/* Action Zone */}
           <div className="flex shrink-0 items-center gap-2">
+            {isSupabaseEnabled && (
+              <button
+                type="button"
+                onClick={handleSyncFromSheets}
+                disabled={syncingSheets}
+                title="Tarik pendaftar baru dari Google Sheets ke database cepat"
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50/70 px-2.5 py-2 text-xs font-bold text-[#0F5132] transition-colors hover:bg-emerald-100/70 disabled:opacity-60 sm:px-3.5 whitespace-nowrap"
+              >
+                {syncingSheets ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <CloudDownload className="h-4 w-4" />
+                )}
+                <span className="hidden lg:inline">Tarik Data Sheets</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={handleExportCsv}
@@ -241,6 +303,29 @@ export function DashboardPage() {
         <div className="rounded-2xl border border-slate-200 bg-white px-3 py-2.5 sm:hidden">
           <AllLogosStrip surface="light" size="xs" />
         </div>
+        {/* Initial Empty Supabase Helper Banner */}
+        {isSupabaseEnabled && !loading && participants.length === 0 && !error && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3.5 text-sm text-[#064E3B]">
+            <p className="font-medium">
+              Database cepat masih kosong. Klik tombol di kanan untuk menarik seluruh pendaftar dari
+              Google Sheets sekarang.
+            </p>
+            <button
+              type="button"
+              onClick={handleSyncFromSheets}
+              disabled={syncingSheets}
+              className="inline-flex min-h-[38px] items-center gap-2 rounded-xl bg-[#0F5132] px-4 py-2 text-xs font-bold text-white hover:bg-[#064E3B] disabled:opacity-60 whitespace-nowrap"
+            >
+              {syncingSheets ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <CloudDownload className="h-4 w-4" />
+              )}
+              Tarik Data Awal dari Sheets
+            </button>
+          </div>
+        )}
+
         {/* Error Notice */}
         {error && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3.5 text-sm text-red-800">

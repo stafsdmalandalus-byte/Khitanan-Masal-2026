@@ -15,8 +15,9 @@ import {
   Share2,
   X,
 } from 'lucide-react';
-import { fetchParticipantCard } from '../api/gasApi';
+import { fetchParticipantCard } from '../api/dataService';
 import type { CardData } from '../types';
+import { getCachedCard } from '../utils/cache';
 import { formatQueueNumber, formatUsia, isCheckedIn } from '../utils/helpers';
 import { AllLogosStrip } from './InstitutionLogo';
 import { useToast } from './ToastProvider';
@@ -29,20 +30,24 @@ export function DigitalCardPage({ participantId }: DigitalCardPageProps) {
   const { showToast } = useToast();
   const cardRef = useRef<HTMLDivElement | null>(null);
 
-  const [data, setData] = useState<CardData | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState<CardData | null>(() => getCachedCard(participantId));
+  const [loading, setLoading] = useState<boolean>(() => getCachedCard(participantId) === null);
   const [error, setError] = useState<string | null>(null);
   const [downloading, setDownloading] = useState(false);
   const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
 
   const loadCard = useCallback(async () => {
-    setLoading(true);
+    if (!getCachedCard(participantId)) {
+      setLoading(true);
+    }
     setError(null);
     try {
       const result = await fetchParticipantCard(participantId);
       setData(result);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal memuat kartu peserta.');
+      if (!getCachedCard(participantId)) {
+        setError(err instanceof Error ? err.message : 'Gagal memuat kartu peserta.');
+      }
     } finally {
       setLoading(false);
     }
