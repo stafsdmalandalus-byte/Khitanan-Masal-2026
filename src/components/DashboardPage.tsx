@@ -242,7 +242,8 @@ export function DashboardPage() {
                 ) : (
                   <CloudDownload className="h-4 w-4" />
                 )}
-                <span className="hidden lg:inline">Tarik Data Sheets</span>
+                <span className="hidden sm:inline">Tarik Data Sheets</span>
+                <span className="sm:hidden">Sync</span>
               </button>
             )}
 

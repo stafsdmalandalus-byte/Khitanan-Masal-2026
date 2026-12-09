@@ -118,6 +118,14 @@ export async function fetchParticipants(): Promise<Participant[]> {
         .order('id', { ascending: true });
 
       if (error) {
+        if (
+          error.message.includes('peserta') &&
+          (error.message.includes('not find') || error.message.includes('does not exist'))
+        ) {
+          throw new Error(
+            'Tabel "peserta" belum dibuat di Supabase. Jalankan isi file supabase_schema.sql di menu SQL Editor Supabase terlebih dahulu.'
+          );
+        }
         throw new Error(`Database error: ${error.message}`);
       }
 
