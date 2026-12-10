@@ -271,6 +271,177 @@ export async function updateTindakanStatus(
   return gasApi.updateTindakanStatus(id, statusTindakan);
 }
 
+export const MAX_ACTION_ROOMS = 5;
+
+export interface CompleteAndPromoteResult {
+  ok: boolean;
+  promoted: Participant | null;
+}
+
+/**
+ * Mark a participant as 'Selesai' and, when autoCall is enabled and active rooms < maxSlots,
+ * promote the next checked-in waiting participant (lowest no_urut) to 'Sedang Ditangani'.
+ * Uses conditional update (.eq('status_tindakan', 'Menunggu')) so concurrent officers cannot double-call.
+ */
+export async function completeAndAutoCallNext(
+  finishedId: string,
+  options: { autoCall: boolean; maxSlots?: number } = { autoCall: true, maxSlots: MAX_ACTION_ROOMS }
+): Promise<CompleteAndPromoteResult> {
+  const maxSlots = options.maxSlots ?? MAX_ACTION_ROOMS;
+  await updateTindakanStatus(finishedId, 'Selesai');
+
+  if (!options.autoCall) {
+    return { ok: true, promoted: null };
+  }
+
+  if (isSupabaseEnabled && supabase) {
+    const { data: rows, error } = await supabase
+      .from('peserta')
+      .select('*')
+      .neq('id', finishedId);
+
+    if (error || !rows) {
+      return { ok: true, promoted: null };
+    }
+
+    const presentRows = (rows as SupabasePesertaRow[]).filter((r) =>
+      isCheckedIn(r.status_kehadiran)
+    );
+    const activeCount = presentRows.filter(
+      (r) => normalizeActionStatus(r.status_tindakan) === 'Sedang Ditangani'
+    ).length;
+
+    if (activeCount >= maxSlots) {
+      return { ok: true, promoted: null };
+    }
+
+    const waitingQueue = presentRows
+      .filter((r) => normalizeActionStatus(r.status_tindakan) === 'Menunggu')
+      .sort(
+        (a, b) =>
+          (a.no_urut ?? Number.MAX_SAFE_INTEGER) - (b.no_urut ?? Number.MAX_SAFE_INTEGER)
+      );
+
+    // Conditional update loop protects against 2 phones finishing in the same millisecond
+    for (const candidate of waitingQueue) {
+      const { data: updatedRows, error: promoteErr } = await supabase
+        .from('peserta')
+        .update({ status_tindakan: 'Sedang Ditangani', updated_at: new Date().toISOString() })
+        .eq('id', candidate.id)
+        .eq('status_tindakan', 'Menunggu')
+        .select('*');
+
+      if (!promoteErr && updatedRows && updatedRows.length > 0) {
+        mirrorToSheetsInBackground(() =>
+          gasApi.updateTindakanStatus(candidate.id, 'Sedang Ditangani')
+        );
+        return {
+          ok: true,
+          promoted: rowToParticipant(updatedRows[0] as SupabasePesertaRow),
+        };
+      }
+    }
+
+    return { ok: true, promoted: null };
+  }
+
+  // Fallback for GAS-only mode
+  const all = await gasApi.fetchParticipants();
+  const present = all.filter((p) => p.id !== finishedId && isCheckedIn(p.statusKehadiran));
+  const activeCount = present.filter((p) => p.statusTindakan === 'Sedang Ditangani').length;
+  if (activeCount >= maxSlots) {
+    return { ok: true, promoted: null };
+  }
+
+  const nextWaiting = present
+    .filter((p) => p.statusTindakan === 'Menunggu')
+    .sort((a, b) => parseQueueNumber(a.noUrut) - parseQueueNumber(b.noUrut))[0];
+
+  if (!nextWaiting) {
+    return { ok: true, promoted: null };
+  }
+
+  await gasApi.updateTindakanStatus(nextWaiting.id, 'Sedang Ditangani');
+  return {
+    ok: true,
+    promoted: { ...nextWaiting, statusTindakan: 'Sedang Ditangani' },
+  };
+}
+
+/**
+ * Fill empty treatment room slots (up to maxSlots, or limited by count) with waiting participants
+ * in ascending queue order.
+ */
+export async function fillActionRooms(
+  maxSlots = MAX_ACTION_ROOMS,
+  count?: number
+): Promise<Participant[]> {
+  const promotedList: Participant[] = [];
+
+  if (isSupabaseEnabled && supabase) {
+    const { data: rows, error } = await supabase.from('peserta').select('*');
+    if (error || !rows) {
+      throw new Error(error?.message || 'Gagal membaca antrean ruang tindakan.');
+    }
+
+    const presentRows = (rows as SupabasePesertaRow[]).filter((r) =>
+      isCheckedIn(r.status_kehadiran)
+    );
+    const activeCount = presentRows.filter(
+      (r) => normalizeActionStatus(r.status_tindakan) === 'Sedang Ditangani'
+    ).length;
+
+    const freeSlots = Math.max(0, maxSlots - activeCount);
+    const targetCount = count !== undefined ? Math.min(freeSlots, count) : freeSlots;
+    if (targetCount <= 0) return [];
+
+    const waitingQueue = presentRows
+      .filter((r) => normalizeActionStatus(r.status_tindakan) === 'Menunggu')
+      .sort(
+        (a, b) =>
+          (a.no_urut ?? Number.MAX_SAFE_INTEGER) - (b.no_urut ?? Number.MAX_SAFE_INTEGER)
+      );
+
+    for (const candidate of waitingQueue) {
+      if (promotedList.length >= targetCount) break;
+
+      const { data: updatedRows, error: promoteErr } = await supabase
+        .from('peserta')
+        .update({ status_tindakan: 'Sedang Ditangani', updated_at: new Date().toISOString() })
+        .eq('id', candidate.id)
+        .eq('status_tindakan', 'Menunggu')
+        .select('*');
+
+      if (!promoteErr && updatedRows && updatedRows.length > 0) {
+        mirrorToSheetsInBackground(() =>
+          gasApi.updateTindakanStatus(candidate.id, 'Sedang Ditangani')
+        );
+        promotedList.push(rowToParticipant(updatedRows[0] as SupabasePesertaRow));
+      }
+    }
+
+    return promotedList;
+  }
+
+  const all = await gasApi.fetchParticipants();
+  const present = all.filter((p) => isCheckedIn(p.statusKehadiran));
+  const activeCount = present.filter((p) => p.statusTindakan === 'Sedang Ditangani').length;
+  const freeSlots = Math.max(0, maxSlots - activeCount);
+  const targetCount = count !== undefined ? Math.min(freeSlots, count) : freeSlots;
+  if (targetCount <= 0) return [];
+
+  const waiting = present
+    .filter((p) => p.statusTindakan === 'Menunggu')
+    .sort((a, b) => parseQueueNumber(a.noUrut) - parseQueueNumber(b.noUrut))
+    .slice(0, targetCount);
+
+  for (const item of waiting) {
+    await gasApi.updateTindakanStatus(item.id, 'Sedang Ditangani');
+    promotedList.push({ ...item, statusTindakan: 'Sedang Ditangani' });
+  }
+  return promotedList;
+}
+
 /**
  * Pulls all registrants from Google Sheets (GAS ?action=list) and upserts them into Supabase.
  * Preserves live Hari H progress (statusKehadiran = Hadir, noUrut, statusTindakan) already recorded in Supabase
@@ -402,6 +573,116 @@ export function subscribePesertaRealtime(onChange: () => void): () => void {
 
   return () => {
     if (debounceTimer !== null) window.clearTimeout(debounceTimer);
+    client.removeChannel(channel).catch(() => {});
+  };
+}
+
+const TV_CALLOUT_CHANNEL = 'khitan-tv-callout';
+
+export interface RecallCalloutPayload {
+  noUrut: string;
+  namaAnak: string;
+  nonce: string;
+}
+
+/**
+ * Broadcasts a manual "Panggil Ulang Suara" event across all connected Live Monitor TV screens
+ * (via Supabase Realtime Broadcast) and same-browser tabs (via BroadcastChannel).
+ */
+export async function broadcastRecallCallout(item: {
+  noUrut: string;
+  namaAnak: string;
+}): Promise<void> {
+  const payload: RecallCalloutPayload = {
+    noUrut: item.noUrut,
+    namaAnak: item.namaAnak,
+    nonce: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+  };
+
+  if (typeof BroadcastChannel !== 'undefined') {
+    try {
+      const bc = new BroadcastChannel(TV_CALLOUT_CHANNEL);
+      bc.postMessage(payload);
+      bc.close();
+    } catch {
+      // Ignore same-browser broadcast failures
+    }
+  }
+
+  if (!isSupabaseEnabled || !supabase) return;
+
+  const client = supabase;
+  const channel = client.channel(TV_CALLOUT_CHANNEL);
+  await new Promise<void>((resolve) => {
+    const timeout = window.setTimeout(() => {
+      client.removeChannel(channel).catch(() => {});
+      resolve();
+    }, 2500);
+
+    channel.subscribe((status) => {
+      if (status === 'SUBSCRIBED') {
+        channel
+          .send({
+            type: 'broadcast',
+            event: 'recall',
+            payload,
+          })
+          .finally(() => {
+            window.clearTimeout(timeout);
+            window.setTimeout(() => {
+              client.removeChannel(channel).catch(() => {});
+            }, 350);
+            resolve();
+          });
+      }
+    });
+  });
+}
+
+/**
+ * Subscribes Live Monitor TV to manual "Panggil Ulang Suara" callouts.
+ */
+export function subscribeRecallCallouts(
+  onRecall: (payload: RecallCalloutPayload) => void
+): () => void {
+  const seenNonces = new Set<string>();
+  const handlePayload = (payload: RecallCalloutPayload | undefined) => {
+    if (!payload?.noUrut || !payload?.nonce) return;
+    if (seenNonces.has(payload.nonce)) return;
+    seenNonces.add(payload.nonce);
+    if (seenNonces.size > 40) {
+      const first = seenNonces.values().next().value;
+      if (first) seenNonces.delete(first);
+    }
+    onRecall(payload);
+  };
+
+  let bc: BroadcastChannel | null = null;
+  if (typeof BroadcastChannel !== 'undefined') {
+    try {
+      bc = new BroadcastChannel(TV_CALLOUT_CHANNEL);
+      bc.onmessage = (event) => handlePayload(event.data as RecallCalloutPayload);
+    } catch {
+      bc = null;
+    }
+  }
+
+  if (!isSupabaseEnabled || !supabase) {
+    return () => {
+      bc?.close();
+    };
+  }
+
+  const client = supabase;
+  const channel = client
+    .channel(TV_CALLOUT_CHANNEL)
+    .on('broadcast', { event: 'recall' }, (msg) => {
+      handlePayload(msg.payload as RecallCalloutPayload);
+    })
+    .subscribe();
+
+  return () => {
+    bc?.close();
     client.removeChannel(channel).catch(() => {});
   };
 }

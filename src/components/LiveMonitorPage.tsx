@@ -11,12 +11,19 @@ import {
   VolumeX,
 } from 'lucide-react';
 import {
+  MAX_ACTION_ROOMS,
   fetchMonitorStats,
   isSupabaseEnabled,
   subscribePesertaRealtime,
+  subscribeRecallCallouts,
 } from '../api/dataService';
-import type { MonitorStats } from '../types';
-import { announceQueueCall, playMonitorChime } from '../utils/audio';
+import type { MonitorQueueItem, MonitorStats } from '../types';
+import {
+  enqueueQueueCalls,
+  stopAllAnnouncements,
+  unlockMonitorAudio,
+  warmupVoices,
+} from '../utils/audio';
 import { getCachedMonitorStats } from '../utils/cache';
 import { formatQueueNumber } from '../utils/helpers';
 import { AllLogosStrip } from './InstitutionLogo';
@@ -53,16 +60,46 @@ export function LiveMonitorPage() {
   const [clock, setClock] = useState(getWibClock);
   const [lastUpdated, setLastUpdated] = useState<string>('');
   const [soundEnabled, setSoundEnabled] = useState(false);
+  const [spotlightCallout, setSpotlightCallout] = useState<MonitorQueueItem | null>(null);
+  const [justCalledKeys, setJustCalledKeys] = useState<Set<string>>(() => new Set());
   const [isFullscreen, setIsFullscreen] = useState<boolean>(() =>
     typeof document !== 'undefined' ? Boolean(document.fullscreenElement) : false
   );
 
   const soundEnabledRef = useRef(false);
   const knownActiveKeysRef = useRef<Set<string> | null>(null);
+  const spotlightTimerRef = useRef<number | null>(null);
+  const highlightTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     soundEnabledRef.current = soundEnabled;
   }, [soundEnabled]);
+
+  useEffect(() => {
+    warmupVoices();
+    return () => {
+      stopAllAnnouncements();
+      if (spotlightTimerRef.current !== null) window.clearTimeout(spotlightTimerRef.current);
+      if (highlightTimerRef.current !== null) window.clearTimeout(highlightTimerRef.current);
+    };
+  }, []);
+
+  const triggerVisualCallout = useCallback((items: MonitorQueueItem[]) => {
+    if (items.length === 0) return;
+    const latest = items[items.length - 1];
+    setSpotlightCallout(latest);
+
+    if (spotlightTimerRef.current !== null) window.clearTimeout(spotlightTimerRef.current);
+    spotlightTimerRef.current = window.setTimeout(() => {
+      setSpotlightCallout(null);
+    }, 8500);
+
+    setJustCalledKeys(new Set(items.map((item) => `${item.noUrut}-${item.namaAnak}`)));
+    if (highlightTimerRef.current !== null) window.clearTimeout(highlightTimerRef.current);
+    highlightTimerRef.current = window.setTimeout(() => {
+      setJustCalledKeys(new Set());
+    }, 12000);
+  }, []);
 
   useEffect(() => {
     const syncFullscreen = () => {
@@ -119,46 +156,80 @@ export function LiveMonitorPage() {
     setSoundEnabled(next);
     soundEnabledRef.current = next;
     if (next) {
-      playMonitorChime();
+      unlockMonitorAudio();
+      showToast({
+        type: 'success',
+        title: 'Suara Panggilan TV Aktif',
+        message: 'Setiap pergantian peserta di 5 ruang tindakan akan dipanggil otomatis.',
+      });
+    } else {
+      stopAllAnnouncements();
     }
   };
 
-  const loadMonitorData = useCallback(async (isInitial = false) => {
-    if (isInitial) setLoading(true);
-    try {
-      const result = await fetchMonitorStats();
+  const loadMonitorData = useCallback(
+    async (isInitial = false) => {
+      if (isInitial) setLoading(true);
+      try {
+        const result = await fetchMonitorStats();
 
-      const currentKeys = new Set(
-        result.sedangDitangani.map((item) => `${item.noUrut}-${item.namaAnak}`)
-      );
-
-      if (knownActiveKeysRef.current !== null && soundEnabledRef.current) {
-        const newlyCalled = result.sedangDitangani.filter(
-          (item) => !knownActiveKeysRef.current!.has(`${item.noUrut}-${item.namaAnak}`)
+        const currentKeys = new Set(
+          result.sedangDitangani.map((item) => `${item.noUrut}-${item.namaAnak}`)
         );
-        if (newlyCalled.length > 0) {
-          const target = newlyCalled[0];
-          announceQueueCall(formatQueueNumber(target.noUrut), target.namaAnak);
-        }
-      }
 
-      knownActiveKeysRef.current = currentKeys;
-      setStats(result);
-      setError(null);
-      setLastUpdated(getWibClock().time);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal memperbarui data monitor.');
-    } finally {
-      if (isInitial) setLoading(false);
-    }
-  }, []);
+        if (knownActiveKeysRef.current !== null) {
+          const newlyCalled = result.sedangDitangani.filter(
+            (item) => !knownActiveKeysRef.current!.has(`${item.noUrut}-${item.namaAnak}`)
+          );
+          if (newlyCalled.length > 0) {
+            triggerVisualCallout(newlyCalled);
+            if (soundEnabledRef.current) {
+              enqueueQueueCalls(
+                newlyCalled.map((item) => ({
+                  noUrut: formatQueueNumber(item.noUrut),
+                  namaAnak: item.namaAnak,
+                }))
+              );
+            }
+          }
+        }
+
+        knownActiveKeysRef.current = currentKeys;
+        setStats(result);
+        setError(null);
+        setLastUpdated(getWibClock().time);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Gagal memperbarui data monitor.');
+      } finally {
+        if (isInitial) setLoading(false);
+      }
+    },
+    [triggerVisualCallout]
+  );
 
   useEffect(() => {
     loadMonitorData(stats === null);
 
     // Real-time instant push via Supabase when enabled (<1s TV updates)
-    const unsubscribe = subscribePesertaRealtime(() => {
+    const unsubscribeDb = subscribePesertaRealtime(() => {
       loadMonitorData(false);
+    });
+
+    // Listen for manual "Panggil Ulang Suara" broadcasts from Medical Control dashboard
+    const unsubscribeRecall = subscribeRecallCallouts((payload) => {
+      const target: MonitorQueueItem = {
+        noUrut: payload.noUrut,
+        namaAnak: payload.namaAnak,
+      };
+      triggerVisualCallout([target]);
+      if (soundEnabledRef.current) {
+        enqueueQueueCalls([
+          {
+            noUrut: formatQueueNumber(payload.noUrut),
+            namaAnak: payload.namaAnak,
+          },
+        ]);
+      }
     });
 
     const pollMs = isSupabaseEnabled ? 30000 : 12000;
@@ -171,12 +242,13 @@ export function LiveMonitorPage() {
     }, 1000);
 
     return () => {
-      unsubscribe();
+      unsubscribeDb();
+      unsubscribeRecall();
       window.clearInterval(pollInterval);
       window.clearInterval(clockInterval);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loadMonitorData]);
+  }, [loadMonitorData, triggerVisualCallout]);
 
   const total = stats?.total ?? 0;
   const hadir = stats?.hadir ?? 0;
@@ -219,15 +291,15 @@ export function LiveMonitorPage() {
                     ? 'Matikan suara panggilan antrean'
                     : 'Aktifkan chime & suara panggilan antrean'
                 }
-                className={`inline-flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-bold transition-colors whitespace-nowrap ${
+                className={`inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-bold transition-colors whitespace-nowrap ${
                   soundEnabled
-                    ? 'bg-amber-400 text-[#064E3B] hover:bg-amber-300'
-                    : 'bg-emerald-950/75 text-emerald-100 ring-1 ring-emerald-700/70 hover:bg-emerald-900'
+                    ? 'bg-[#F2C200] text-[#004D40] hover:bg-amber-300'
+                    : 'animate-pulse bg-amber-400/95 text-[#004D40] ring-2 ring-amber-200 hover:bg-amber-300'
                 }`}
               >
                 {soundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
-                <span className="hidden xl:inline">
-                  {soundEnabled ? 'Suara Aktif' : 'Suara Senyap'}
+                <span>
+                  {soundEnabled ? 'Suara Aktif' : 'Aktifkan Suara'}
                 </span>
               </button>
 
@@ -270,6 +342,57 @@ export function LiveMonitorPage() {
 
       {/* Main Single-Screen TV Content Area (Zero Scroll on Smart TV / Desktop) */}
       <main className="mx-auto flex w-full max-w-[1680px] flex-1 flex-col gap-3 px-4 py-3 lg:min-h-0 lg:gap-4 lg:px-7 lg:py-4">
+        {/* One-Click Sound Activation Prompt when Browser Audio is Still Muted */}
+        {!soundEnabled && (
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2 text-xs text-amber-950 shadow-xs sm:text-sm">
+            <div className="flex items-center gap-2 font-semibold">
+              <VolumeX className="h-4 w-4 shrink-0 text-[#D97706]" />
+              <span>
+                Speaker panggilan TV belum diaktifkan. Klik tombol di kanan 1 kali agar nomor urut
+                yang masuk ruang tindakan otomatis dipanggil dengan suara.
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={toggleSound}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#004D40] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#00382F] whitespace-nowrap"
+            >
+              <Volume2 className="h-3.5 w-3.5 text-[#F2C200]" />
+              Aktifkan Suara Sekarang
+            </button>
+          </div>
+        )}
+
+        {/* Prominent Visual Callout Banner when a New Queue Number is Automatically Called */}
+        {spotlightCallout && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="flex shrink-0 items-center justify-between gap-4 rounded-2xl border-2 border-[#F2C200] bg-[#004D40] px-5 py-3 text-white shadow-lg"
+          >
+            <div className="flex min-w-0 items-center gap-4">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#F2C200] text-[#004D40]">
+                <Volume2 className="h-6 w-6 animate-pulse" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-[11px] font-extrabold tracking-widest text-[#F2C200] uppercase sm:text-xs">
+                  Panggilan Masuk Ruang Tindakan
+                </p>
+                <p className="truncate text-lg font-extrabold text-white sm:text-2xl lg:text-[26px]">
+                  No. Urut{' '}
+                  <span className="font-mono text-[#F2C200] tabular-nums">
+                    {formatQueueNumber(spotlightCallout.noUrut)}
+                  </span>{' '}
+                  — {spotlightCallout.namaAnak}
+                </p>
+              </div>
+            </div>
+            <span className="hidden shrink-0 rounded-xl bg-[#00352C] px-3.5 py-2 text-xs font-bold text-teal-100 sm:inline-block">
+              Silakan Menuju Ruang Tindakan
+            </span>
+          </div>
+        )}
+
         {error && (
           <div className="flex shrink-0 items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-900 sm:text-sm">
             <div className="flex items-center gap-2">
@@ -357,15 +480,20 @@ export function LiveMonitorPage() {
               </div>
             </section>
 
-            {/* Card 3: Sedang Ditangani */}
+            {/* Card 3: Sedang Ditangani (5 Ruang Tindakan) */}
             <section className="flex min-h-0 flex-col rounded-2xl border-2 border-[#D97706] bg-white p-4 shadow-sm lg:p-5 xl:col-span-3">
               <div className="flex shrink-0 items-center justify-between gap-2">
                 <div>
-                  <h2 className="text-sm font-bold text-slate-900 lg:text-base xl:text-lg">
-                    Sedang Ditangani
-                  </h2>
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-sm font-bold text-slate-900 lg:text-base xl:text-lg">
+                      Sedang Ditangani
+                    </h2>
+                    <span className="rounded-md bg-amber-100 px-2 py-0.5 font-mono text-[11px] font-extrabold text-amber-900 tabular-nums">
+                      {sedangDitangani.length}/{MAX_ACTION_ROOMS} Ruang
+                    </span>
+                  </div>
                   <p className="text-[11px] font-medium text-amber-700 lg:text-xs">
-                    Di dalam ruang tindakan medis
+                    Di dalam {MAX_ACTION_ROOMS} ruang tindakan medis
                   </p>
                 </div>
                 <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-[#D97706]">
@@ -373,7 +501,7 @@ export function LiveMonitorPage() {
                 </div>
               </div>
 
-              <div className="mt-3 flex-1 space-y-2 overflow-y-auto pr-0.5">
+              <div className="mt-2.5 flex-1 space-y-1.5 overflow-y-auto pr-0.5">
                 {sedangDitangani.length === 0 ? (
                   <div className="flex h-full min-h-[110px] flex-col items-center justify-center rounded-xl bg-slate-50 p-3 text-center">
                     <Clock className="h-6 w-6 text-slate-400" />
@@ -382,22 +510,32 @@ export function LiveMonitorPage() {
                     </p>
                   </div>
                 ) : (
-                  sedangDitangani.map((item, idx) => (
-                    <div
-                      key={`${item.noUrut}-${idx}`}
-                      className="flex items-center gap-3 rounded-xl border border-amber-200 bg-amber-50/75 px-3 py-2.5"
-                    >
-                      <span className="flex min-w-[60px] items-center justify-center rounded-lg bg-[#D97706] px-2 py-1 font-mono text-xl font-extrabold text-white tabular-nums lg:text-2xl">
-                        {formatQueueNumber(item.noUrut)}
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-base font-extrabold text-slate-900 lg:text-lg">
-                          {item.namaAnak || '-'}
-                        </p>
-                        <p className="text-[11px] font-semibold text-amber-800">Sedang Ditangani</p>
+                  sedangDitangani.map((item, idx) => {
+                    const itemKey = `${item.noUrut}-${item.namaAnak}`;
+                    const isFreshCall = justCalledKeys.has(itemKey);
+                    return (
+                      <div
+                        key={`${itemKey}-${idx}`}
+                        className={`flex items-center gap-2.5 rounded-xl border px-3 py-2 transition-colors ${
+                          isFreshCall
+                            ? 'border-[#F2C200] bg-amber-100/90 ring-2 ring-[#F2C200]/60'
+                            : 'border-amber-200 bg-amber-50/75'
+                        }`}
+                      >
+                        <span className="flex min-w-[54px] items-center justify-center rounded-lg bg-[#D97706] px-2 py-1 font-mono text-lg font-extrabold text-white tabular-nums lg:text-xl">
+                          {formatQueueNumber(item.noUrut)}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-extrabold text-slate-900 lg:text-base">
+                            {item.namaAnak || '-'}
+                          </p>
+                          <p className="text-[11px] font-semibold text-amber-800">
+                            {isFreshCall ? 'Baru Dipanggil — Silakan Masuk' : 'Sedang Ditangani'}
+                          </p>
+                        </div>
                       </div>
-                    </div>
-                  ))
+                    );
+                  })
                 )}
               </div>
             </section>

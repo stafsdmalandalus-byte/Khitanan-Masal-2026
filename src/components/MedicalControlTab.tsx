@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  BellRing,
   CheckCircle2,
   Clock,
   Loader2,
@@ -8,9 +9,16 @@ import {
   RotateCcw,
   Search,
   Stethoscope,
+  Volume2,
   X,
 } from 'lucide-react';
-import { updateTindakanStatus } from '../api/dataService';
+import {
+  MAX_ACTION_ROOMS,
+  broadcastRecallCallout,
+  completeAndAutoCallNext,
+  fillActionRooms,
+  updateTindakanStatus,
+} from '../api/dataService';
 import type { ActionStatus, Participant } from '../types';
 import {
   checkMedicalWarnings,
@@ -21,6 +29,8 @@ import {
 } from '../utils/helpers';
 import { ConfirmModal } from './ConfirmModal';
 import { useToast } from './ToastProvider';
+
+const AUTO_CALL_STORAGE_KEY = 'khitan_auto_call_next_v1';
 
 interface MedicalControlTabProps {
   participants: Participant[];
@@ -51,6 +61,35 @@ export function MedicalControlTab({
   const [medicalModalParticipant, setMedicalModalParticipant] = useState<Participant | null>(null);
   const [editDoneParticipant, setEditDoneParticipant] = useState<Participant | null>(null);
   const [pendingChange, setPendingChange] = useState<PendingStatusChange | null>(null);
+  const [fillingSlots, setFillingSlots] = useState(false);
+  const [recallingId, setRecallingId] = useState<string | null>(null);
+  const [autoCallEnabled, setAutoCallEnabled] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem(AUTO_CALL_STORAGE_KEY);
+      return saved === null ? true : saved === 'true';
+    } catch {
+      return true;
+    }
+  });
+
+  const toggleAutoCall = () => {
+    setAutoCallEnabled((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(AUTO_CALL_STORAGE_KEY, String(next));
+      } catch {
+        // ignore storage restrictions
+      }
+      showToast({
+        type: 'info',
+        title: next ? 'Mode Auto-Panggil Aktif' : 'Mode Auto-Panggil Dijeda',
+        message: next
+          ? 'Saat 1 peserta selesai, antrean menunggu berikutnya otomatis masuk & dipanggil suara di TV.'
+          : 'Peserta berikutnya tidak dipanggil otomatis saat selesai. Gunakan tombol manual bila perlu.',
+      });
+      return next;
+    });
+  };
 
   // Only participants who are checked in ('Hadir'), sorted ascending by numeric noUrut
   const presentParticipants = useMemo(() => {
@@ -58,6 +97,16 @@ export function MedicalControlTab({
       .filter((p) => isCheckedIn(p.statusKehadiran))
       .sort((a, b) => parseQueueNumber(a.noUrut) - parseQueueNumber(b.noUrut));
   }, [participants]);
+
+  const activeParticipants = useMemo(
+    () => presentParticipants.filter((p) => p.statusTindakan === 'Sedang Ditangani'),
+    [presentParticipants]
+  );
+
+  const waitingParticipants = useMemo(
+    () => presentParticipants.filter((p) => p.statusTindakan === 'Menunggu'),
+    [presentParticipants]
+  );
 
   const counts = useMemo(() => {
     let menunggu = 0;
@@ -104,12 +153,38 @@ export function MedicalControlTab({
     setUpdatingId(participant.id);
 
     try {
-      await updateTindakanStatus(participant.id, nextStatus);
-      showToast({
-        type: 'success',
-        title: `Status diperbarui: ${nextStatus}`,
-        message: `No. Urut ${formatQueueNumber(participant.noUrut)} — ${participant.namaAnak}`,
-      });
+      if (nextStatus === 'Selesai' && previousStatus === 'Sedang Ditangani') {
+        const result = await completeAndAutoCallNext(participant.id, {
+          autoCall: autoCallEnabled,
+          maxSlots: MAX_ACTION_ROOMS,
+        });
+
+        if (result.promoted) {
+          onUpdateLocalParticipant(result.promoted.id, { statusTindakan: 'Sedang Ditangani' });
+          const nextQueue = formatQueueNumber(result.promoted.noUrut);
+          const hasMed = checkMedicalWarnings(result.promoted).hasWarning;
+          showToast({
+            type: hasMed ? 'info' : 'success',
+            title: `No. ${formatQueueNumber(participant.noUrut)} Selesai → Memanggil No. ${nextQueue}`,
+            message: `Ananda ${result.promoted.namaAnak} otomatis masuk ruang tindakan & dipanggil di TV.${
+              hasMed ? ' PERHATIAN: Peserta ini memiliki catatan medis khusus!' : ''
+            }`,
+          });
+        } else {
+          showToast({
+            type: 'success',
+            title: `Status diperbarui: Selesai`,
+            message: `No. Urut ${formatQueueNumber(participant.noUrut)} — ${participant.namaAnak}`,
+          });
+        }
+      } else {
+        await updateTindakanStatus(participant.id, nextStatus);
+        showToast({
+          type: 'success',
+          title: `Status diperbarui: ${nextStatus}`,
+          message: `No. Urut ${formatQueueNumber(participant.noUrut)} — ${participant.namaAnak}`,
+        });
+      }
     } catch (err) {
       // Rollback to previous status if backend write fails
       onUpdateLocalParticipant(participant.id, { statusTindakan: previousStatus });
@@ -123,8 +198,177 @@ export function MedicalControlTab({
     }
   };
 
+  const handleFillRooms = async (count?: number) => {
+    if (fillingSlots) return;
+    setFillingSlots(true);
+    try {
+      const promoted = await fillActionRooms(MAX_ACTION_ROOMS, count);
+      if (promoted.length === 0) {
+        showToast({
+          type: 'info',
+          title: 'Tidak ada peserta dipanggil',
+          message:
+            waitingParticipants.length === 0
+              ? 'Semua peserta yang hadir sudah ditangani atau belum ada antrean menunggu.'
+              : `Seluruh ${MAX_ACTION_ROOMS} ruang tindakan saat ini sudah terisi penuh.`,
+        });
+        return;
+      }
+
+      for (const item of promoted) {
+        onUpdateLocalParticipant(item.id, { statusTindakan: 'Sedang Ditangani' });
+      }
+
+      const labels = promoted.map((p) => `#${formatQueueNumber(p.noUrut)} ${p.namaAnak}`).join(', ');
+      const medWarnings = promoted.filter((p) => checkMedicalWarnings(p).hasWarning);
+      showToast({
+        type: 'success',
+        title: `Memanggil ${promoted.length} peserta ke ruang tindakan`,
+        message: `${labels}${
+          medWarnings.length > 0
+            ? ` · PERHATIAN: ${medWarnings.length} peserta memiliki catatan medis khusus!`
+            : ''
+        }`,
+      });
+    } catch (err) {
+      showToast({
+        type: 'error',
+        title: 'Gagal memanggil antrean berikutnya',
+        message: err instanceof Error ? err.message : 'Periksa koneksi internet lalu coba lagi.',
+      });
+    } finally {
+      setFillingSlots(false);
+    }
+  };
+
+  const handleRecallParticipant = async (participant: Participant) => {
+    if (recallingId === participant.id) return;
+    setRecallingId(participant.id);
+    try {
+      await broadcastRecallCallout({
+        noUrut: participant.noUrut,
+        namaAnak: participant.namaAnak,
+      });
+      showToast({
+        type: 'success',
+        title: `Panggilan Ulang Dikirim ke TV`,
+        message: `No. Urut ${formatQueueNumber(participant.noUrut)} — ${participant.namaAnak}`,
+      });
+    } catch {
+      showToast({
+        type: 'error',
+        title: 'Gagal mengirim panggilan ulang',
+        message: 'Periksa koneksi internet perangkat ini.',
+      });
+    } finally {
+      setRecallingId(null);
+    }
+  };
+
+  const freeRoomsCount = Math.max(0, MAX_ACTION_ROOMS - activeParticipants.length);
+
   return (
     <div className="space-y-4">
+      {/* 5-Room Treatment Capacity & Auto-Call TV Control Panel */}
+      <section className="rounded-2xl border border-[#CBE5DD] bg-white p-4 shadow-xs">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#004D40] px-2.5 py-1 text-xs font-extrabold text-white">
+                <Stethoscope className="h-3.5 w-3.5 text-[#F2C200]" />
+                Kapasitas {MAX_ACTION_ROOMS} Ruang Tindakan
+              </span>
+              <span
+                className={`font-mono text-xs font-bold tabular-nums ${
+                  activeParticipants.length >= MAX_ACTION_ROOMS
+                    ? 'text-amber-700'
+                    : 'text-[#004D40]'
+                }`}
+              >
+                {activeParticipants.length} / {MAX_ACTION_ROOMS} Terisi
+                {waitingParticipants.length > 0
+                  ? ` · ${waitingParticipants.length} Menunggu di Ruang Tunggu`
+                  : ''}
+              </span>
+            </div>
+
+            {/* 5 Visual Room Slots */}
+            <div className="flex flex-wrap items-center gap-1.5">
+              {Array.from({ length: MAX_ACTION_ROOMS }).map((_, idx) => {
+                const occupant = activeParticipants[idx];
+                return (
+                  <div
+                    key={idx}
+                    className={`flex min-w-[76px] items-center justify-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-bold transition-colors ${
+                      occupant
+                        ? 'border-amber-300 bg-amber-50 text-amber-900'
+                        : 'border-dashed border-slate-300 bg-slate-50 text-slate-400'
+                    }`}
+                    title={
+                      occupant
+                        ? `Ruang ${idx + 1}: No. ${formatQueueNumber(occupant.noUrut)} — ${occupant.namaAnak}`
+                        : `Ruang ${idx + 1}: Kosong`
+                    }
+                  >
+                    <span className="text-[10px] font-semibold opacity-70">R{idx + 1}:</span>
+                    <span className="font-mono tabular-nums">
+                      {occupant ? `#${formatQueueNumber(occupant.noUrut)}` : 'Kosong'}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Right Controls: Auto-Call Toggle + Fill Empty Slots */}
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={toggleAutoCall}
+              aria-pressed={autoCallEnabled}
+              className={`inline-flex min-h-[40px] items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-bold transition-colors whitespace-nowrap ${
+                autoCallEnabled
+                  ? 'border-[#004D40] bg-[#ECF8F5] text-[#004D40]'
+                  : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              <BellRing className={`h-4 w-4 ${autoCallEnabled ? 'text-[#004D40]' : 'text-slate-400'}`} />
+              <span>Auto-Panggil TV: {autoCallEnabled ? 'AKTIF' : 'MATI'}</span>
+            </button>
+
+            {freeRoomsCount > 0 && waitingParticipants.length > 0 && (
+              <>
+                <button
+                  type="button"
+                  disabled={fillingSlots}
+                  onClick={() => handleFillRooms(1)}
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#D97706] px-3.5 py-2 text-xs font-bold text-white transition-colors hover:bg-amber-700 disabled:opacity-60 whitespace-nowrap"
+                >
+                  {fillingSlots ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Play className="h-4 w-4" />
+                  )}
+                  Panggil Berikutnya (+1)
+                </button>
+
+                {freeRoomsCount > 1 && waitingParticipants.length > 1 && (
+                  <button
+                    type="button"
+                    disabled={fillingSlots}
+                    onClick={() => handleFillRooms()}
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#004D40] px-3.5 py-2 text-xs font-bold text-white transition-colors hover:bg-[#00382F] disabled:opacity-60 whitespace-nowrap"
+                  >
+                    <Volume2 className="h-4 w-4 text-[#F2C200]" />
+                    Isi {Math.min(freeRoomsCount, waitingParticipants.length)} Ruang Kosong
+                  </button>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+      </section>
+
       {/* Toolbar: Filter Buttons + Quick Search */}
       <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex items-center gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1">
@@ -305,7 +549,21 @@ export function MedicalControlTab({
                   )}
 
                   {peserta.statusTindakan === 'Sedang Ditangani' && (
-                    <div className="flex w-full items-center gap-2 sm:w-auto">
+                    <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+                      <button
+                        type="button"
+                        disabled={recallingId === peserta.id}
+                        onClick={() => handleRecallParticipant(peserta)}
+                        title="Bunyikan chime & panggil ulang lewat speaker Live Monitor TV"
+                        className="flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900 transition-colors hover:bg-amber-100 disabled:opacity-60 whitespace-nowrap"
+                      >
+                        {recallingId === peserta.id ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Volume2 className="h-3.5 w-3.5" />
+                        )}
+                        Panggil Suara
+                      </button>
                       <button
                         type="button"
                         disabled={isUpdating}
@@ -318,7 +576,7 @@ export function MedicalControlTab({
                             variant: 'amber',
                           })
                         }
-                        className="flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-50 disabled:opacity-60 whitespace-nowrap"
+                        className="flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-50 disabled:opacity-60 whitespace-nowrap"
                       >
                         <RotateCcw className="h-3.5 w-3.5" />
                         Batal
@@ -327,14 +585,16 @@ export function MedicalControlTab({
                         type="button"
                         disabled={isUpdating}
                         onClick={() => performStatusUpdate(peserta, 'Selesai')}
-                        className="flex min-h-[42px] flex-1 items-center justify-center gap-2 rounded-xl bg-[#0F5132] px-5 py-2 text-sm font-bold text-white transition-colors hover:bg-[#064E3B] disabled:opacity-60 sm:flex-initial whitespace-nowrap"
+                        className="flex min-h-[42px] flex-1 items-center justify-center gap-2 rounded-xl bg-[#004D40] px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-[#00382F] disabled:opacity-60 sm:flex-initial whitespace-nowrap"
                       >
                         {isUpdating ? (
                           <Loader2 className="h-4 w-4 animate-spin" />
                         ) : (
                           <CheckCircle2 className="h-4 w-4" />
                         )}
-                        Selesai
+                        {autoCallEnabled && waitingParticipants.length > 0
+                          ? 'Selesai & Panggil'
+                          : 'Selesai'}
                       </button>
                     </div>
                   )}
