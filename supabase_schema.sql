@@ -109,6 +109,8 @@ create policy "Allow anon update peserta"
   using (true)
   with check (true);
 
+grant usage on schema public to anon, authenticated;
+grant select, insert, update on table public.peserta to anon, authenticated;
 grant execute on function public.checkin_peserta(text) to anon, authenticated;
 
 -- Aktifkan Supabase Realtime agar Live Monitor TV & Tab Medis update instan (< 1 detik)

@@ -290,6 +290,11 @@ export async function syncSheetsToSupabase(): Promise<{
   ]);
 
   if (existingRes.error) {
+    if (existingRes.error.message.toLowerCase().includes('permission denied')) {
+      throw new Error(
+        'Izin akses tabel "peserta" di Supabase belum dibuka. Jalankan perintah GRANT di SQL Editor Supabase terlebih dahulu.'
+      );
+    }
     throw new Error(`Gagal membaca data Supabase: ${existingRes.error.message}`);
   }
 
@@ -298,45 +303,52 @@ export async function syncSheetsToSupabase(): Promise<{
     if (row.id) existingMap.set(row.id, row);
   }
 
+  // Deduplicate by ID (keep last occurrence) so accidental duplicate rows in Sheets never break upsert
+  const uniqueSheetMap = new Map<string, Participant>();
+  for (const p of sheetList) {
+    const cleanId = p.id.trim();
+    if (cleanId) {
+      uniqueSheetMap.set(cleanId, { ...p, id: cleanId });
+    }
+  }
+
   let newlyAdded = 0;
   const nowIso = new Date().toISOString();
 
-  const payload = sheetList
-    .filter((p) => p.id.trim() !== '')
-    .map((p) => {
-      const existing = existingMap.get(p.id);
-      if (!existing) newlyAdded++;
+  const payload = Array.from(uniqueSheetMap.values()).map((p) => {
+    const existing = existingMap.get(p.id);
+    if (!existing) newlyAdded++;
 
-      const existingPresent = isCheckedIn(existing?.status_kehadiran);
-      const sheetPresent = isCheckedIn(p.statusKehadiran);
-      const sheetUrutNum = parseQueueNumber(p.noUrut);
-      const safeSheetUrut = sheetUrutNum !== Number.MAX_SAFE_INTEGER ? sheetUrutNum : null;
+    const existingPresent = isCheckedIn(existing?.status_kehadiran);
+    const sheetPresent = isCheckedIn(p.statusKehadiran);
+    const sheetUrutNum = parseQueueNumber(p.noUrut);
+    const safeSheetUrut = sheetUrutNum !== Number.MAX_SAFE_INTEGER ? sheetUrutNum : null;
 
-      return {
-        id: p.id,
-        nama_anak: p.namaAnak,
-        usia: p.usia,
-        nama_ayah: p.namaAyah,
-        alamat: p.alamat,
-        wa: p.wa,
-        sumber: p.sumber || 'Online',
-        status_wa:
-          isWaSent(existing?.status_wa) || isWaSent(p.statusWa) ? 'Terkirim' : 'Belum Dikirim',
-        status_kehadiran:
-          existingPresent || sheetPresent ? 'Hadir' : 'Belum Hadir',
-        no_urut: existingPresent && existing?.no_urut != null ? existing.no_urut : safeSheetUrut,
-        jam_datang: existingPresent && existing?.jam_datang ? existing.jam_datang : p.jamDatang,
-        status_tindakan: existingPresent
-          ? normalizeActionStatus(existing?.status_tindakan)
-          : p.statusTindakan,
-        berat_badan: p.beratBadan,
-        tinggi_badan: p.tinggiBadan,
-        alergi: p.alergi,
-        penyakit: p.penyakit,
-        pendarahan: p.pendarahan,
-        updated_at: nowIso,
-      };
-    });
+    return {
+      id: p.id,
+      nama_anak: p.namaAnak,
+      usia: p.usia,
+      nama_ayah: p.namaAyah,
+      alamat: p.alamat,
+      wa: p.wa,
+      sumber: p.sumber || 'Online',
+      status_wa:
+        isWaSent(existing?.status_wa) || isWaSent(p.statusWa) ? 'Terkirim' : 'Belum Dikirim',
+      status_kehadiran:
+        existingPresent || sheetPresent ? 'Hadir' : 'Belum Hadir',
+      no_urut: existingPresent && existing?.no_urut != null ? existing.no_urut : safeSheetUrut,
+      jam_datang: existingPresent && existing?.jam_datang ? existing.jam_datang : p.jamDatang,
+      status_tindakan: existingPresent
+        ? normalizeActionStatus(existing?.status_tindakan)
+        : p.statusTindakan,
+      berat_badan: p.beratBadan,
+      tinggi_badan: p.tinggiBadan,
+      alergi: p.alergi,
+      penyakit: p.penyakit,
+      pendarahan: p.pendarahan,
+      updated_at: nowIso,
+    };
+  });
 
   // Upsert in clean chunks of 200 rows
   const chunkSize = 200;
@@ -344,6 +356,11 @@ export async function syncSheetsToSupabase(): Promise<{
     const chunk = payload.slice(i, i + chunkSize);
     const { error } = await supabase.from('peserta').upsert(chunk, { onConflict: 'id' });
     if (error) {
+      if (error.message.toLowerCase().includes('permission denied')) {
+        throw new Error(
+          'Izin tulis tabel "peserta" di Supabase belum dibuka. Jalankan perintah GRANT di SQL Editor Supabase terlebih dahulu.'
+        );
+      }
       throw new Error(`Gagal menyinkronkan ke Supabase: ${error.message}`);
     }
   }

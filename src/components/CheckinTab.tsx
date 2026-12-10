@@ -50,12 +50,16 @@ export function CheckinTab({
 
   // QR Scanner state
   const scannerRef = useRef<Html5Qrcode | null>(null);
+  const stopPromiseRef = useRef<Promise<void>>(Promise.resolve());
   const participantsRef = useRef<Participant[]>(participants);
   const startSeqRef = useRef(0);
   const [cameraActive, setCameraActive] = useState(false);
   const [cameraStarting, setCameraStarting] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [userPausedCamera, setUserPausedCamera] = useState(false);
+  const [availableCameras, setAvailableCameras] = useState<Array<{ id: string; label: string }>>([]);
+  const [selectedCameraId, setSelectedCameraId] = useState<string>('');
+  const [activeCameraId, setActiveCameraId] = useState<string>('');
   const lastScannedRef = useRef<string>('');
 
   useEffect(() => {
@@ -104,17 +108,23 @@ export function CheckinTab({
       setCameraStarting(false);
       return;
     }
-    try {
-      if (instance.isScanning) {
-        await instance.stop();
+
+    const cleanupTask = (async () => {
+      try {
+        if (instance.isScanning) {
+          await instance.stop();
+        }
+        instance.clear();
+      } catch {
+        // Ignore cleanup errors when camera is already stopped
+      } finally {
+        setCameraActive(false);
+        setCameraStarting(false);
       }
-      instance.clear();
-    } catch {
-      // Ignore cleanup errors when camera is already stopped
-    } finally {
-      setCameraActive(false);
-      setCameraStarting(false);
-    }
+    })();
+
+    stopPromiseRef.current = cleanupTask;
+    await cleanupTask;
   }, []);
 
   const handleQrDecoded = useCallback(
@@ -150,92 +160,192 @@ export function CheckinTab({
     [showToast, stopScanner]
   );
 
-  const startScanner = useCallback(async () => {
-    if (scannerRef.current?.isScanning) return;
-    const mySeq = ++startSeqRef.current;
-    setCameraError(null);
-    setCameraStarting(true);
-    lastScannedRef.current = '';
+  const startScanner = useCallback(
+    async (preferredCameraId?: string) => {
+      if (scannerRef.current?.isScanning) return;
+      const mySeq = ++startSeqRef.current;
+      setCameraError(null);
+      setCameraStarting(true);
+      lastScannedRef.current = '';
 
-    try {
-      // Wait one paint frame so #qr-reader-container is visibly laid out with non-zero width
-      await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
-      if (startSeqRef.current !== mySeq) return;
+      try {
+        // Wait for any previous camera hardware stream to finish releasing
+        await stopPromiseRef.current;
+        if (startSeqRef.current !== mySeq) return;
 
-      const containerEl = document.getElementById('qr-reader-container');
-      if (!containerEl) return;
+        if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+          throw new Error(
+            window.isSecureContext
+              ? 'Browser ini tidak mendukung akses kamera.'
+              : 'Akses kamera memerlukan koneksi aman (HTTPS).'
+          );
+        }
 
-      const html5QrCode = new Html5Qrcode('qr-reader-container');
-      scannerRef.current = html5QrCode;
+        // Wait one paint frame so #qr-reader-container is visibly laid out with non-zero width
+        await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
+        if (startSeqRef.current !== mySeq) return;
 
-      await html5QrCode.start(
-        { facingMode: 'environment' },
-        {
-          fps: 10,
-          qrbox: (viewfinderWidth, viewfinderHeight) => {
+        const containerEl = document.getElementById('qr-reader-container');
+        if (!containerEl) return;
+
+        const scanConfig = {
+          fps: 12,
+          qrbox: (viewfinderWidth: number, viewfinderHeight: number) => {
             const minEdge = Math.min(viewfinderWidth, viewfinderHeight);
-            const size = Math.max(160, Math.min(240, Math.floor(minEdge * 0.72)));
+            const size = Math.max(170, Math.min(260, Math.floor(minEdge * 0.74)));
             return { width: size, height: size };
           },
-          aspectRatio: 1.0,
-        },
-        (decodedText) => {
-          handleQrDecoded(decodedText);
-        },
-        () => {
+        };
+
+        const html5QrCode = new Html5Qrcode('qr-reader-container');
+        scannerRef.current = html5QrCode;
+
+        const onSuccess = (decodedText: string) => handleQrDecoded(decodedText);
+        const onFrameMiss = () => {
           // Continuous scan frame miss — ignore
-        }
-      );
+        };
 
-      // If unmounted or stopped while camera was still initializing, release stream immediately
-      if (startSeqRef.current !== mySeq) {
+        // Enumerate cameras (works for both laptop webcams and phone rear/front cameras)
+        let cameras: Array<{ id: string; label: string }> = [];
         try {
-          if (html5QrCode.isScanning) await html5QrCode.stop();
-          html5QrCode.clear();
+          const detected = await Html5Qrcode.getCameras();
+          cameras = detected.map((cam, idx) => ({
+            id: cam.id,
+            label: cam.label?.trim() || `Kamera ${idx + 1}`,
+          }));
+          if (startSeqRef.current === mySeq && cameras.length > 0) {
+            setAvailableCameras(cameras);
+          }
         } catch {
-          // ignore
+          // Permission may not have been granted yet; fallback to facingMode constraints below
         }
-        return;
-      }
 
-      setCameraActive(true);
-    } catch (err) {
-      if (startSeqRef.current !== mySeq) return;
-      const msg =
-        err instanceof Error
-          ? err.message
-          : 'Kamera tidak dapat diakses. Pastikan izin kamera telah diaktifkan.';
-      setCameraError(
-        msg.includes('NotAllowedError') || msg.toLowerCase().includes('permission')
-          ? 'Izin kamera ditolak oleh browser. Aktifkan izin kamera lalu tekan Aktifkan Kamera QR, atau gunakan Pencarian Nama.'
-          : 'Kamera belakang tidak tersedia atau sedang dipakai aplikasi lain. Anda dapat menggunakan Pencarian Nama.'
-      );
-      scannerRef.current = null;
-      setCameraActive(false);
-    } finally {
-      if (startSeqRef.current === mySeq) {
-        setCameraStarting(false);
+        if (startSeqRef.current !== mySeq) return;
+
+        const startWithTarget = async (
+          target: string | { facingMode: 'environment' | 'user' }
+        ) => {
+          await html5QrCode.start(target, scanConfig, onSuccess, onFrameMiss);
+        };
+
+        let startedCameraId = '';
+
+        if (cameras.length > 0) {
+          const explicitCam = preferredCameraId
+            ? cameras.find((c) => c.id === preferredCameraId)
+            : undefined;
+          const rearCam = cameras.find((c) =>
+            /back|rear|environment|belakang/i.test(c.label)
+          );
+          const primaryCam = explicitCam ?? rearCam ?? cameras[0];
+
+          try {
+            await startWithTarget(primaryCam.id);
+            startedCameraId = primaryCam.id;
+          } catch (primaryErr) {
+            const primaryMsg = primaryErr instanceof Error ? primaryErr.message : String(primaryErr);
+            if (/NotAllowedError|Permission/i.test(primaryMsg)) {
+              throw primaryErr;
+            }
+            const fallbackCam = cameras.find((c) => c.id !== primaryCam.id);
+            if (fallbackCam) {
+              await startWithTarget(fallbackCam.id);
+              startedCameraId = fallbackCam.id;
+            } else {
+              await startWithTarget({ facingMode: 'user' });
+            }
+          }
+        } else {
+          // Fallback when camera list isn't populated prior to permission prompt:
+          // Try rear camera first (HP), then automatically fall back to front/webcam (Laptop)
+          try {
+            await startWithTarget({ facingMode: 'environment' });
+          } catch (envErr) {
+            const envMsg = envErr instanceof Error ? envErr.message : String(envErr);
+            if (/NotAllowedError|Permission/i.test(envMsg)) {
+              throw envErr;
+            }
+            await startWithTarget({ facingMode: 'user' });
+          }
+
+          // After permission is granted, refresh camera list so multi-camera selector appears
+          Html5Qrcode.getCameras()
+            .then((detected) => {
+              if (startSeqRef.current === mySeq && detected.length > 0) {
+                setAvailableCameras(
+                  detected.map((cam, idx) => ({
+                    id: cam.id,
+                    label: cam.label?.trim() || `Kamera ${idx + 1}`,
+                  }))
+                );
+              }
+            })
+            .catch(() => {});
+        }
+
+        // If unmounted or stopped while camera was still initializing, release stream immediately
+        if (startSeqRef.current !== mySeq) {
+          try {
+            if (html5QrCode.isScanning) await html5QrCode.stop();
+            html5QrCode.clear();
+          } catch {
+            // ignore
+          }
+          return;
+        }
+
+        if (startedCameraId) {
+          setActiveCameraId(startedCameraId);
+        }
+        setCameraActive(true);
+      } catch (err) {
+        if (startSeqRef.current !== mySeq) return;
+        const rawMsg = err instanceof Error ? err.message : String(err);
+        let friendlyMsg =
+          'Kamera tidak dapat dibuka. Pastikan webcam/kamera aktif dan tidak dipakai aplikasi lain, atau gunakan Pencarian Nama.';
+
+        if (/NotAllowedError|Permission/i.test(rawMsg)) {
+          friendlyMsg =
+            'Izin kamera ditolak oleh browser. Klik ikon gembok/kamera di samping alamat web (URL) lalu pilih Izinkan (Allow), kemudian tekan Aktifkan Kamera QR.';
+        } else if (/NotFoundError|DevicesNotFound/i.test(rawMsg)) {
+          friendlyMsg =
+            'Tidak ada kamera/webcam yang terdeteksi di perangkat ini. Anda tetap bisa menggunakan tab Pencarian Nama.';
+        } else if (/NotReadableError|TrackStartError/i.test(rawMsg)) {
+          friendlyMsg =
+            'Kamera sedang dipakai oleh aplikasi atau tab lain (misalnya Zoom/Meet). Tutup aplikasi tersebut lalu tekan Aktifkan Kamera QR.';
+        } else if (/HTTPS/i.test(rawMsg)) {
+          friendlyMsg = rawMsg;
+        }
+
+        setCameraError(friendlyMsg);
+        scannerRef.current = null;
+        setCameraActive(false);
+      } finally {
+        if (startSeqRef.current === mySeq) {
+          setCameraStarting(false);
+        }
       }
-    }
-  }, [handleQrDecoded]);
+    },
+    [handleQrDecoded]
+  );
 
   // Auto-activate camera whenever officer is in QR mode with no participant currently being verified
   useEffect(() => {
     if (inputMode === 'qr' && !selectedId && !userPausedCamera) {
-      startScanner();
+      startScanner(selectedCameraId || undefined);
     } else {
       stopScanner();
     }
     return () => {
       stopScanner();
     };
-  }, [inputMode, selectedId, userPausedCamera, startScanner, stopScanner]);
+  }, [inputMode, selectedId, userPausedCamera, selectedCameraId, startScanner, stopScanner]);
 
   const handleManualEnableCamera = () => {
     setUserPausedCamera(false);
     setCameraError(null);
     if (inputMode === 'qr' && !selectedId) {
-      startScanner();
+      startScanner(selectedCameraId || undefined);
     }
   };
 
@@ -358,12 +468,38 @@ export function CheckinTab({
                     Kamera Scanner Belum Aktif
                   </p>
                   <p className="mt-1 max-w-xs text-xs leading-relaxed text-slate-500">
-                    Tekan tombol di bawah untuk mengaktifkan kamera belakang dan arahkan ke QR Code
-                    pada kartu peserta.
+                    Tekan tombol di bawah untuk mengaktifkan kamera HP atau webcam laptop dan
+                    arahkan QR Code kartu peserta ke depan kamera.
                   </p>
                 </div>
               )}
             </div>
+
+            {availableCameras.length > 1 && (
+              <div className="flex items-center gap-2">
+                <label
+                  htmlFor="qr-camera-select"
+                  className="shrink-0 text-xs font-semibold text-slate-600"
+                >
+                  Pilih Kamera:
+                </label>
+                <select
+                  id="qr-camera-select"
+                  value={selectedCameraId || activeCameraId || availableCameras[0]?.id || ''}
+                  onChange={(e) => {
+                    setUserPausedCamera(false);
+                    setSelectedCameraId(e.target.value);
+                  }}
+                  className="min-h-[38px] w-full truncate rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-800 focus:border-[#0F5132] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0F5132]/15"
+                >
+                  {availableCameras.map((cam) => (
+                    <option key={cam.id} value={cam.id}>
+                      {cam.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
 
             {cameraError && (
               <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900">
