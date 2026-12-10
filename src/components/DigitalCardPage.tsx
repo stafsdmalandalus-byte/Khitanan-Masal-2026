@@ -157,9 +157,9 @@ export function DigitalCardPage({ participantId }: DigitalCardPageProps) {
 
   if (loading) {
     return (
-      <main className="min-h-screen bg-[#F8FAFC] px-4 py-8 sm:py-12">
-        <div className="mx-auto w-full max-w-[540px] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-          <div className="h-2 bg-[#0F5132]" />
+      <main className="poster-canvas-bg min-h-screen px-4 py-8 sm:py-12">
+        <div className="mx-auto w-full max-w-[540px] overflow-hidden rounded-2xl border border-[#CBE5DD] bg-white shadow-sm">
+          <div className="h-2 bg-[#004D40]" />
           <div className="space-y-6 p-6 sm:p-8">
             <div className="flex items-center justify-between gap-4">
               <div className="h-14 w-14 animate-pulse rounded-xl bg-slate-100" />
@@ -188,8 +188,8 @@ export function DigitalCardPage({ participantId }: DigitalCardPageProps) {
 
   if (error || !data) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-[#F8FAFC] px-4 py-12">
-        <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm">
+      <main className="poster-canvas-bg flex min-h-screen items-center justify-center px-4 py-12">
+        <div className="w-full max-w-md rounded-2xl border border-[#CBE5DD] bg-white p-8 text-center shadow-sm">
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-red-50 text-red-600">
             <AlertCircle className="h-7 w-7" />
           </div>
@@ -218,50 +218,50 @@ export function DigitalCardPage({ participantId }: DigitalCardPageProps) {
   const hasQueueNumber = checkedIn && formattedQueue !== '-';
 
   return (
-    <main className="min-h-screen bg-[#F8FAFC] px-3 py-6 sm:px-6 sm:py-10">
+    <main className="poster-canvas-bg min-h-screen px-3 py-6 sm:px-6 sm:py-10">
       <div className="mx-auto w-full max-w-[540px]">
         {/* Executive Vertical E-Ticket Card (Export Target) */}
         <div
           ref={cardRef}
-          className="card-capture-safe overflow-hidden rounded-2xl border border-[#E2E8F0] bg-[#FFFFFF] shadow-[0_12px_32px_rgba(15,23,42,0.08)]"
+          className="card-capture-safe overflow-hidden rounded-2xl border border-[#CBE5DD] bg-[#FFFFFF] shadow-[0_14px_36px_rgba(0,77,64,0.10)]"
         >
-          {/* Institutional Top Trim */}
+          {/* Institutional Top Trim (Poster Deep Forest Teal + Warm Gold) */}
           <div className="flex h-2 w-full">
-            <div className="h-full w-3/4 bg-[#0F5132]" />
-            <div className="h-full w-1/4 bg-[#D97706]" />
+            <div className="h-full w-3/4 bg-[#004D40]" />
+            <div className="h-full w-1/4 bg-[#F2C200]" />
           </div>
 
-          <div className="px-5 pt-5 pb-6 sm:px-7 sm:pt-6 sm:pb-7">
-            {/* 1. Kop Resmi: Fokus Judul Acara + Baris Sejajar 6 Logo Lembaga */}
-            <header className="text-center">
-              <p className="text-[10px] font-bold tracking-[0.14em] text-[#0F5132] uppercase sm:text-[11px]">
-                Pesantren Islam Internasional Al-Andalus Putri
-              </p>
-              <p className="mt-1 text-xl leading-tight font-extrabold tracking-tight text-[#064E3B] sm:text-2xl">
-                KHITAN MASSAL 2026
-              </p>
-              <div className="mx-auto my-1.5 h-[2px] w-16 bg-[#D97706]" />
-              <p className="text-xs font-bold tracking-wider text-[#B45309] sm:text-[13px]">
-                SENIN, 28 DESEMBER 2026
-              </p>
-              <p className="mt-1 text-[10.5px] leading-snug font-medium text-[#475569] sm:text-[11px]">
-                Bekerja sama dengan Pemerintah Desa Balekambang, Yayasan Islam Al-Furqon Magelang &amp; Mitra
-              </p>
+          {/* 1. Kop Resmi: Poster-Harmonized Soft Cream-Mint Header + 7 Aligned Logos */}
+          <header className="poster-kop-bg px-5 pt-5 pb-4 text-center sm:px-7 sm:pt-6">
+            <p className="text-[10px] font-bold tracking-[0.14em] text-[#005A4B] uppercase sm:text-[11px]">
+              Pesantren Islam Internasional Al-Andalus Putri
+            </p>
+            <p className="mt-1 text-xl leading-tight font-extrabold tracking-tight text-[#004D40] sm:text-2xl">
+              KHITAN MASSAL 2026
+            </p>
+            <div className="mx-auto my-1.5 h-[2.5px] w-16 bg-[#F2C200]" />
+            <p className="text-xs font-extrabold tracking-wider text-[#9A6B00] sm:text-[13px]">
+              SENIN, 28 DESEMBER 2026 · DESA BALEKAMBANG
+            </p>
+            <p className="mt-1 text-[10.5px] leading-snug font-medium text-[#334155] sm:text-[11px]">
+              Yayasan Darul Iman Wattaqwa · Bekerja sama dengan Pemdes Balekambang, YIAF Magelang &amp; Mitra
+            </p>
 
-              {/* Baris Sejajar 6 Logo Resmi */}
-              <div className="mt-3.5 border-t border-[#F1F5F9] pt-3">
-                <AllLogosStrip surface="light" size="xs" />
-              </div>
-            </header>
-
-            {/* Double Horizontal Line (Emerald & Gold) */}
-            <div className="mt-3.5 space-y-[3px]">
-              <div className="h-[2.5px] w-full bg-[#0F5132]" />
-              <div className="h-[1.5px] w-full bg-[#D97706]" />
+            {/* Baris Sejajar 7 Logo Resmi (Urutan Poster) */}
+            <div className="mt-3.5 border-t border-[#CBE5DD] pt-3">
+              <AllLogosStrip surface="light" size="xs" />
             </div>
+          </header>
 
+          {/* Double Horizontal Line (Poster Teal & Gold) */}
+          <div className="space-y-[3px] bg-[#FFFFFF] px-5 pt-3 sm:px-7">
+            <div className="h-[2.5px] w-full bg-[#004D40]" />
+            <div className="h-[2px] w-full bg-[#F2C200]" />
+          </div>
+
+          <div className="px-5 pt-4 pb-6 sm:px-7 sm:pb-7">
             {/* 2. Badge Judul */}
-            <div className="mt-4 rounded-xl bg-[#0F5132] px-4 py-2.5 text-center">
+            <div className="rounded-xl bg-[#004D40] px-4 py-2.5 text-center">
               <h1 className="text-xs font-bold tracking-[0.08em] text-[#FFFFFF] sm:text-[13px]">
                 KARTU KONFIRMASI &amp; KEDATANGAN PESERTA
               </h1>
@@ -346,17 +346,17 @@ export function DigitalCardPage({ participantId }: DigitalCardPageProps) {
 
             {/* 5. QR Code Resmi */}
             <section className="mt-5 flex flex-col items-center text-center">
-              <div className="rounded-2xl border-2 border-[#0F5132] bg-[#FFFFFF] p-3">
+              <div className="rounded-2xl border-2 border-[#004D40] bg-[#FFFFFF] p-3">
                 <QRCodeCanvas
                   value={data.id}
                   size={172}
                   level="H"
                   bgColor="#FFFFFF"
-                  fgColor="#064E3B"
+                  fgColor="#004D40"
                   includeMargin={false}
                 />
               </div>
-              <p className="mt-2 font-mono text-xs font-bold tracking-wider text-[#064E3B] tabular-nums">
+              <p className="mt-2 font-mono text-xs font-bold tracking-wider text-[#004D40] tabular-nums">
                 {data.id}
               </p>
               <p className="mt-1 max-w-xs text-xs leading-relaxed text-[#475569]">
@@ -365,11 +365,11 @@ export function DigitalCardPage({ participantId }: DigitalCardPageProps) {
             </section>
 
             {/* 6. Kotak Catatan Persiapan */}
-            <section className="mt-5 rounded-xl border border-[#FDE68A] bg-[#FFFBEB] p-3.5">
+            <section className="mt-5 rounded-xl border border-[#F5D76E] bg-[#FEFCE8] p-3.5">
               <div className="flex items-start gap-2.5">
-                <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#D97706]" />
-                <div className="text-xs leading-relaxed text-[#78350F]">
-                  <span className="font-bold text-[#92400E]">Catatan Persiapan: </span>
+                <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#B47B00]" />
+                <div className="text-xs leading-relaxed text-[#714D00]">
+                  <span className="font-bold text-[#855800]">Catatan Persiapan: </span>
                   Mohon ananda sudah sarapan sebelum datang, mengenakan sarung/celana longgar, dan
                   membawa kartu ini (di HP atau dicetak).
                 </div>
@@ -381,12 +381,12 @@ export function DigitalCardPage({ participantId }: DigitalCardPageProps) {
               <p className="text-[10.5px] leading-relaxed text-[#64748B]">
                 Diselenggarakan oleh{' '}
                 <span className="font-semibold text-[#334155]">
-                  Pesantren Islam Internasional Al-Andalus Putri
+                  Yayasan Darul Iman Wattaqwa &amp; Pesantren Islam Internasional Al-Andalus Putri
                 </span>{' '}
                 bekerja sama dengan{' '}
                 <span className="font-semibold text-[#334155]">
                   Pemerintah Desa Balekambang, Yayasan Islam Al-Furqon Magelang, Rumah Sakit Nur
-                  Hidayah Yogyakarta, Markaz &amp; Kreatif.
+                  Hidayah Yogyakarta, Markaz Bersama As-Sunnah &amp; Sedekah Kreatif.
                 </span>
               </p>
             </footer>
@@ -399,7 +399,7 @@ export function DigitalCardPage({ participantId }: DigitalCardPageProps) {
             type="button"
             onClick={() => handleDownloadPng(false)}
             disabled={downloading}
-            className="flex min-h-[50px] w-full items-center justify-center gap-2.5 rounded-xl bg-[#0F5132] px-6 py-3.5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-[#064E3B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F5132] focus-visible:ring-offset-2 disabled:opacity-60"
+            className="flex min-h-[50px] w-full items-center justify-center gap-2.5 rounded-xl bg-[#004D40] px-6 py-3.5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-[#003B31] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#004D40] focus-visible:ring-offset-2 disabled:opacity-60"
           >
             {downloading ? (
               <>

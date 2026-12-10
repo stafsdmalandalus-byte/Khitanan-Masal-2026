@@ -1,5 +1,6 @@
 import type { ActionStatus, MedicalCheckResult, MedicalWarningItem, Participant } from '../types';
 
+export const LOGO_DARUL_IMAN = '/assets/aistudio/LOGO_YAYASANN_88c252c0.png';
 export const LOGO_AL_ANDALUS = '/assets/aistudio/image_5efbdc2d.png';
 export const LOGO_KAB_BOGOR = '/assets/aistudio/image_dbbb1771.png';
 export const LOGO_YIAF = '/assets/aistudio/YIAF_6bf6b3fe.png';

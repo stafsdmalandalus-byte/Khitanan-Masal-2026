@@ -187,24 +187,24 @@ export function LiveMonitorPage() {
   const lastQueueFormatted = formatQueueNumber(stats?.noUrutTerakhir);
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#F8FAFC] text-slate-900 lg:h-screen lg:overflow-hidden">
-      {/* Compact Single-Screen Smart TV Header: Focused Title Top + 6 Aligned Logos Bar */}
-      <header className="shrink-0 border-b-4 border-[#D97706] bg-[#064E3B] px-4 py-2.5 text-white shadow-sm lg:px-7 lg:py-3">
+    <div className="poster-canvas-bg flex min-h-screen flex-col text-slate-900 lg:h-screen lg:overflow-hidden">
+      {/* Compact Single-Screen Smart TV Header: Focused Title Top + 7 Aligned Logos Bar */}
+      <header className="shrink-0 border-b-4 border-[#F2C200] bg-[#004D40] px-4 py-2.5 text-white shadow-sm lg:px-7 lg:py-3">
         <div className="mx-auto flex max-w-[1680px] flex-wrap items-center justify-between gap-3">
           {/* Left/Main: Focused Event Title & Organizer */}
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2.5">
-              <span className="inline-flex items-center gap-1.5 rounded-md bg-emerald-950/80 px-2.5 py-0.5 text-[11px] font-bold tracking-wider text-emerald-300">
-                <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
+              <span className="inline-flex items-center gap-1.5 rounded-md bg-[#00352C] px-2.5 py-0.5 text-[11px] font-bold tracking-wider text-[#F2C200]">
+                <span className="h-2 w-2 animate-pulse rounded-full bg-[#F2C200]" />
                 LIVE
               </span>
               <h1 className="text-lg font-extrabold tracking-tight text-white sm:text-2xl lg:text-[28px] xl:text-3xl leading-tight">
                 LIVE MONITOR ANTREAN KHITAN MASSAL 2026
               </h1>
             </div>
-            <p className="mt-0.5 truncate text-[11px] font-medium text-emerald-100 sm:text-xs lg:text-sm">
-              Diselenggarakan oleh <span className="font-bold text-amber-300">Pesantren Islam Internasional Al-Andalus Putri</span>{' '}
-              bekerja sama dengan Pemerintah Desa Balekambang, Yayasan Islam Al-Furqon Magelang &amp; Mitra · Senin, 28 Desember 2026
+            <p className="mt-0.5 truncate text-[11px] font-medium text-teal-100 sm:text-xs lg:text-sm">
+              Diselenggarakan oleh <span className="font-bold text-[#F2C200]">Pesantren Islam Internasional Al-Andalus Putri</span>{' '}
+              (Yayasan Darul Iman Wattaqwa) bersama Pemdes Balekambang, YIAF Magelang &amp; Mitra · Senin, 28 Desember 2026
             </p>
           </div>
 
@@ -262,8 +262,8 @@ export function LiveMonitorPage() {
           </div>
         </div>
 
-        {/* All 6 Official Logos Aligned Horizontally in One Clean Row */}
-        <div className="mx-auto mt-2.5 flex max-w-[1680px] items-center justify-center border-t border-emerald-800/80 pt-2">
+        {/* All 7 Official Logos Aligned Horizontally in One Clean Row */}
+        <div className="mx-auto mt-2.5 flex max-w-[1680px] items-center justify-center border-t border-teal-800/80 pt-2">
           <AllLogosStrip surface="dark" size="sm" />
         </div>
       </header>
@@ -330,18 +330,18 @@ export function LiveMonitorPage() {
             </section>
 
             {/* Card 2: Sudah Hadir & No. Urut Terakhir (Primary Focal Highlight) */}
-            <section className="flex flex-col justify-between rounded-2xl bg-[#0F5132] p-4 text-white shadow-md lg:p-5 xl:col-span-3">
+            <section className="flex flex-col justify-between rounded-2xl bg-[#005A4B] p-4 text-white shadow-md lg:p-5 xl:col-span-3">
               <div className="flex items-center justify-between gap-2">
-                <h2 className="text-sm font-bold text-emerald-100 lg:text-base xl:text-lg">
+                <h2 className="text-sm font-bold text-teal-100 lg:text-base xl:text-lg">
                   Sudah Hadir &amp; No. Urut Terakhir
                 </h2>
-                <span className="font-mono text-xs font-bold text-amber-300 tabular-nums lg:text-sm whitespace-nowrap">
+                <span className="font-mono text-xs font-bold text-[#F2C200] tabular-nums lg:text-sm whitespace-nowrap">
                   {hadir} Hadir
                 </span>
               </div>
 
-              <div className="my-2 flex flex-col items-center justify-center rounded-2xl bg-[#064E3B] px-4 py-3.5 text-center ring-1 ring-emerald-700/60 lg:my-auto lg:py-5">
-                <p className="text-[11px] font-semibold tracking-wider text-amber-300 uppercase">
+              <div className="my-2 flex flex-col items-center justify-center rounded-2xl bg-[#004D40] px-4 py-3.5 text-center ring-1 ring-teal-700/60 lg:my-auto lg:py-5">
+                <p className="text-[11px] font-semibold tracking-wider text-[#F2C200] uppercase">
                   Nomor Urut Terakhir
                 </p>
                 <p className="mt-1 font-mono text-6xl leading-none font-extrabold tracking-tight text-white tabular-nums lg:text-7xl xl:text-[84px]">
@@ -349,9 +349,9 @@ export function LiveMonitorPage() {
                 </p>
               </div>
 
-              <div className="flex items-center justify-between border-t border-emerald-800 pt-2.5 text-xs text-emerald-100 lg:text-sm">
+              <div className="flex items-center justify-between border-t border-teal-800 pt-2.5 text-xs text-teal-100 lg:text-sm">
                 <span>Kehadiran dari total</span>
-                <span className="font-mono font-bold text-amber-300 tabular-nums">
+                <span className="font-mono font-bold text-[#F2C200] tabular-nums">
                   {total > 0 ? Math.round((hadir / total) * 100) : 0}%
                 </span>
               </div>
@@ -444,12 +444,12 @@ export function LiveMonitorPage() {
         )}
 
         {/* Bottom Panel: Antrean Berikutnya (Compact fixed height so entire TV screen fits 100% without scroll) */}
-        <section className="shrink-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-2 bg-[#064E3B] px-5 py-2.5 text-white">
+        <section className="shrink-0 overflow-hidden rounded-2xl border border-[#CBE5DD] bg-white shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#F2C200] bg-[#004D40] px-5 py-2.5 text-white">
             <h2 className="text-sm font-extrabold tracking-wide sm:text-base lg:text-lg">
               ANTREAN BERIKUTNYA — MOHON BERSIAP
             </h2>
-            <span className="text-[11px] font-medium text-emerald-200 sm:text-xs">
+            <span className="text-[11px] font-medium text-teal-100 sm:text-xs">
               {isSupabaseEnabled ? 'Pembaruan Real-time Aktif' : 'Auto-refresh tiap 12 detik'}
               {lastUpdated ? ` · Sinkron terakhir ${lastUpdated} WIB` : ''}
             </span>

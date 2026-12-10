@@ -54,17 +54,17 @@ export function PinLogin({ onSuccess }: PinLoginProps) {
   };
 
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center bg-[#F8FAFC] px-4 py-8">
-      <div className="w-full max-w-md overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+    <main className="poster-canvas-bg flex min-h-screen flex-col items-center justify-center px-4 py-8">
+      <div className="w-full max-w-md overflow-hidden rounded-2xl border border-[#CBE5DD] bg-white shadow-[0_14px_36px_rgba(0,77,64,0.10)]">
         <div className="flex h-1.5 w-full">
-          <div className="h-full w-3/4 bg-[#0F5132]" />
-          <div className="h-full w-1/4 bg-[#D97706]" />
+          <div className="h-full w-3/4 bg-[#004D40]" />
+          <div className="h-full w-1/4 bg-[#F2C200]" />
         </div>
 
         <div className="p-6 sm:p-8">
-          {/* Focused Title + Unified 6-Logo Row */}
+          {/* Focused Title + Unified 7-Logo Row */}
           <div className="text-center">
-            <h1 className="text-xl font-extrabold tracking-tight text-[#064E3B]">
+            <h1 className="text-xl font-extrabold tracking-tight text-[#004D40]">
               Panel Panitia Khitan Massal 2026
             </h1>
             <p className="mt-1 text-xs leading-relaxed text-slate-500">
@@ -72,7 +72,7 @@ export function PinLogin({ onSuccess }: PinLoginProps) {
             </p>
           </div>
 
-          <div className="mt-4 border-y border-slate-100 py-3">
+          <div className="poster-strip-bg mt-4 rounded-xl border border-[#CBE5DD]/80 px-2 py-2.5">
             <AllLogosStrip surface="light" size="xs" />
           </div>
 
@@ -165,9 +165,9 @@ export function PinLogin({ onSuccess }: PinLoginProps) {
             <button
               type="submit"
               disabled={pin.length < 4}
-              className="mt-5 flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-[#0F5132] px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-[#064E3B] disabled:cursor-not-allowed disabled:opacity-50"
+              className="mt-5 flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-[#004D40] px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-[#00382F] disabled:cursor-not-allowed disabled:opacity-50"
             >
-              <ShieldCheck className="h-4 w-4" />
+              <ShieldCheck className="h-4 w-4 text-[#F2C200]" />
               Masuk Dashboard Panitia
             </button>
           </form>

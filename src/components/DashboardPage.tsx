@@ -207,9 +207,13 @@ export function DashboardPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] text-slate-900">
+    <div className="poster-canvas-bg min-h-screen text-slate-900">
       {/* Institutional Dashboard Header */}
-      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-xs">
+      <header className="sticky top-0 z-30 border-b border-[#CBE5DD] bg-white/95 backdrop-blur-xs">
+        <div className="flex h-1 w-full">
+          <div className="h-full w-3/4 bg-[#004D40]" />
+          <div className="h-full w-1/4 bg-[#F2C200]" />
+        </div>
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
           {/* Brand Zone: Focused Title + Main Emblem */}
           <div className="flex min-w-0 items-center gap-3">
@@ -217,7 +221,7 @@ export function DashboardPage() {
               <InstitutionLogo variant="alandalus" className="h-9 w-9 sm:h-10 sm:w-10" />
             </div>
             <div className="min-w-0">
-              <h1 className="truncate text-sm font-extrabold tracking-tight text-[#064E3B] sm:text-lg">
+              <h1 className="truncate text-sm font-extrabold tracking-tight text-[#004D40] sm:text-lg">
                 Panel Panitia Khitan Massal 2026
               </h1>
               <p className="hidden truncate text-xs text-slate-500 sm:block">
@@ -272,9 +276,9 @@ export function DashboardPage() {
               href="/?mode=monitor"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-[#0F5132] px-3 py-2 text-xs font-bold text-white transition-colors hover:bg-[#064E3B] sm:px-4 whitespace-nowrap"
+              className="inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-[#004D40] px-3 py-2 text-xs font-bold text-white transition-colors hover:bg-[#00382F] sm:px-4 whitespace-nowrap"
             >
-              <Monitor className="h-4 w-4 text-amber-300" />
+              <Monitor className="h-4 w-4 text-[#F2C200]" />
               <span className="hidden sm:inline">Buka Live Monitor TV</span>
               <span className="sm:hidden">Live TV</span>
             </a>
@@ -291,8 +295,8 @@ export function DashboardPage() {
           </div>
         </div>
 
-        {/* Desktop Unified 6-Logo Sub-Strip Inside Header */}
-        <div className="hidden border-t border-slate-100 bg-slate-50/70 sm:block">
+        {/* Desktop Unified 7-Logo Sub-Strip Inside Header */}
+        <div className="poster-strip-bg hidden border-t border-[#CBE5DD]/80 sm:block">
           <div className="mx-auto flex max-w-7xl items-center justify-center px-6 py-2">
             <AllLogosStrip surface="light" size="xs" />
           </div>
@@ -300,8 +304,8 @@ export function DashboardPage() {
       </header>
 
       <main className="mx-auto max-w-7xl space-y-5 px-4 py-5 sm:px-6 sm:py-6">
-        {/* Mobile Unified 6-Logo Strip (Non-sticky to preserve mobile viewport space) */}
-        <div className="rounded-2xl border border-slate-200 bg-white px-3 py-2.5 sm:hidden">
+        {/* Mobile Unified 7-Logo Strip (Non-sticky to preserve mobile viewport space) */}
+        <div className="poster-strip-bg rounded-2xl border border-[#CBE5DD] px-3 py-2.5 sm:hidden">
           <AllLogosStrip surface="light" size="xs" />
         </div>
         {/* Initial Empty Supabase Helper Banner */}
@@ -444,11 +448,11 @@ export function DashboardPage() {
                 onClick={() => setActiveTab(tab.id)}
                 className={`flex min-h-[46px] items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold transition-colors whitespace-nowrap ${
                   active
-                    ? 'bg-[#0F5132] text-white shadow-xs'
-                    : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                    ? 'bg-[#004D40] text-white shadow-xs'
+                    : 'text-slate-600 hover:bg-[#EEF7F4] hover:text-[#004D40]'
                 }`}
               >
-                <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-amber-300' : 'text-slate-400'}`} />
+                <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-[#F2C200]' : 'text-slate-400'}`} />
                 <span className="truncate">{tab.label}</span>
               </button>
             );

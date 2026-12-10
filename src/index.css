@@ -4,22 +4,41 @@
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
-  --color-emerald-brand: #0F5132;
-  --color-emerald-deep: #064E3B;
-  --color-gold-brand: #D97706;
-  --color-gold-bright: #EAB308;
+  --color-emerald-brand: #005A4B;
+  --color-emerald-deep: #004D40;
+  --color-gold-brand: #D99B00;
+  --color-gold-bright: #F2C200;
 }
 
 @layer base {
   html {
     font-family: var(--font-sans);
-    background-color: #F8FAFC;
+    background-color: #EEF7F4;
     color: #0F172A;
   }
 
   .tabular-nums {
     font-variant-numeric: tabular-nums;
   }
+}
+
+/* Official Khitanan Massal 2026 poster-harmonized backgrounds (pure hex for html2canvas compatibility) */
+.poster-canvas-bg {
+  background-color: #EEF7F4;
+  background-image:
+    radial-gradient(circle at 0% 0%, rgba(242, 194, 0, 0.16) 0%, rgba(242, 194, 0, 0) 42%),
+    radial-gradient(circle at 100% 0%, rgba(0, 121, 107, 0.16) 0%, rgba(0, 121, 107, 0) 45%),
+    linear-gradient(155deg, #FBF8EC 0%, #F1F9F6 48%, #DFF2EC 100%);
+}
+
+.poster-kop-bg {
+  background-color: #F4FAF7;
+  background-image: linear-gradient(135deg, #FBF7E4 0%, #F4FAF8 52%, #E1F3EE 100%);
+}
+
+.poster-strip-bg {
+  background-color: #F2F9F6;
+  background-image: linear-gradient(90deg, #FBF7E6 0%, #F1F9F6 50%, #E3F3EE 100%);
 }
 
 /*

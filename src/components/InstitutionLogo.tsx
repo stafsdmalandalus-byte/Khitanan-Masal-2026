@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   LOGO_AL_ANDALUS,
+  LOGO_DARUL_IMAN,
   LOGO_KAB_BOGOR,
   LOGO_KREATIF,
   LOGO_MARKAZ,
@@ -9,9 +10,10 @@ import {
 } from '../utils/helpers';
 
 export type LogoVariant =
-  | 'yiaf'
+  | 'daruliman'
   | 'alandalus'
   | 'bogor'
+  | 'yiaf'
   | 'nurhidayah'
   | 'markaz'
   | 'kreatif';
@@ -24,10 +26,10 @@ interface LogoMeta {
 }
 
 export const LOGO_REGISTRY: Record<LogoVariant, LogoMeta> = {
-  yiaf: {
-    src: LOGO_YIAF,
-    alt: 'Logo Yayasan Islam Al-Furqon Magelang',
-    fallback: 'YIAF',
+  daruliman: {
+    src: LOGO_DARUL_IMAN,
+    alt: 'Logo Yayasan Darul Iman Wattaqwa',
+    fallback: 'YDIW',
     needsDarkBg: false,
   },
   alandalus: {
@@ -38,8 +40,14 @@ export const LOGO_REGISTRY: Record<LogoVariant, LogoMeta> = {
   },
   bogor: {
     src: LOGO_KAB_BOGOR,
-    alt: 'Logo Pemerintah Kabupaten Bogor',
+    alt: 'Logo Pemerintah Desa Balekambang / Kabupaten Bogor',
     fallback: 'KB',
+    needsDarkBg: false,
+  },
+  yiaf: {
+    src: LOGO_YIAF,
+    alt: 'Logo Yayasan Islam Al-Furqon Magelang',
+    fallback: 'YIAF',
     needsDarkBg: false,
   },
   nurhidayah: {
@@ -50,20 +58,21 @@ export const LOGO_REGISTRY: Record<LogoVariant, LogoMeta> = {
   },
   markaz: {
     src: LOGO_MARKAZ,
-    alt: 'Logo Markaz',
+    alt: 'Logo Markaz Bersama As-Sunnah',
     fallback: 'MKZ',
     needsDarkBg: true,
   },
   kreatif: {
     src: LOGO_KREATIF,
-    alt: 'Logo Kreatif',
-    fallback: 'KRF',
+    alt: 'Logo Sedekah Kreatif',
+    fallback: 'SK',
     needsDarkBg: true,
   },
 };
 
-/** Official ordered list of all 6 organizer & partner logos (starting with Pesantren Al-Andalus Putri & Kab. Bogor). */
+/** Official ordered list of all 7 organizer & partner logos matching the official poster. */
 export const ALL_LOGO_VARIANTS: LogoVariant[] = [
+  'daruliman',
   'alandalus',
   'bogor',
   'yiaf',
@@ -91,7 +100,7 @@ export function InstitutionLogo({ variant, className = 'h-12 w-auto' }: Institut
   if (failed) {
     return (
       <div
-        className={`flex items-center justify-center rounded-lg border border-[#A7F3D0] bg-[#ECFDF5] px-2 py-1 text-[10px] font-bold text-[#0F5132] ${className}`}
+        className={`flex items-center justify-center rounded-lg border border-[#A7DDD0] bg-[#ECF8F5] px-2 py-1 text-[10px] font-bold text-[#004D40] ${className}`}
         aria-label={meta.alt}
       >
         {meta.fallback}
@@ -118,8 +127,8 @@ interface AllLogosStripProps {
 }
 
 /**
- * Renders all 6 official logos aligned in a single clean horizontal row with automatic
- * contrast framing. Uses explicit hex colors so html2canvas captures cleanly without oklch errors.
+ * Renders all 7 official logos aligned in a single clean horizontal row in official poster order
+ * with automatic contrast framing. Uses explicit hex colors so html2canvas captures cleanly.
  */
 export function AllLogosStrip({
   surface,
@@ -128,17 +137,17 @@ export function AllLogosStrip({
 }: AllLogosStripProps) {
   const boxClasses =
     size === 'xs'
-      ? 'h-8 px-2 py-1'
+      ? 'h-8 px-1.5 py-1'
       : size === 'md'
         ? 'h-11 px-2.5 py-1.5'
         : 'h-9 px-2 py-1';
 
   const imgClasses =
     size === 'xs'
-      ? 'h-6 max-w-[66px]'
+      ? 'h-6 max-w-[56px]'
       : size === 'md'
-        ? 'h-8 max-w-[96px]'
-        : 'h-7 max-w-[82px]';
+        ? 'h-8 max-w-[88px]'
+        : 'h-7 max-w-[74px]';
 
   return (
     <div className={`flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 ${className}`}>
@@ -147,10 +156,10 @@ export function AllLogosStrip({
         const frameClass =
           surface === 'light'
             ? meta.needsDarkBg
-              ? 'bg-[#064E3B] border-[#064E3B]'
-              : 'bg-[#FFFFFF] border-[#E2E8F0]'
+              ? 'bg-[#004D40] border-[#004D40]'
+              : 'bg-[#FFFFFF] border-[#CBE5DD]'
             : meta.needsDarkBg
-              ? 'bg-[#043927] border-[#0F5132]'
+              ? 'bg-[#00382F] border-[#0D6B5B]'
               : 'bg-[#FFFFFF] border-[#FFFFFF]';
 
         return (
