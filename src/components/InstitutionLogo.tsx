@@ -159,8 +159,8 @@ export function AllLogosStrip({
               ? 'bg-[#004D40] border-[#004D40]'
               : 'bg-[#FFFFFF] border-[#CBE5DD]'
             : meta.needsDarkBg
-              ? 'bg-[#00382F] border-[#0D6B5B]'
-              : 'bg-[#FFFFFF] border-[#FFFFFF]';
+              ? 'bg-[#0A2F21] border-[#1D5C45]'
+              : 'bg-[#FFFFFF] border-[#E2ECE7]';
 
         return (
           <div
