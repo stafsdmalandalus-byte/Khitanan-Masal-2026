@@ -108,9 +108,12 @@ interface SupabasePesertaRow {
 }
 
 function rowToParticipant(row: SupabasePesertaRow, localH5Set?: Set<string>): Participant {
-  const h5Set = localH5Set ?? getLocalWaH5Set();
-  const dbH5 = row.status_wa_h5 || '';
-  const mergedH5 = isWaSent(dbH5) || h5Set.has(row.id) ? 'Terkirim' : dbH5 || 'Belum Dikirim';
+  const hasDbH5Column = row.status_wa_h5 !== undefined && row.status_wa_h5 !== null;
+  const mergedH5 = hasDbH5Column
+    ? row.status_wa_h5 || 'Belum Dikirim'
+    : (localH5Set ?? getLocalWaH5Set()).has(row.id)
+      ? 'Terkirim'
+      : 'Belum Dikirim';
 
   return {
     id: row.id,
