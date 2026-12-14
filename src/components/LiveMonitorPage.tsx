@@ -21,14 +21,12 @@ import {
 } from '../api/dataService';
 import type { MonitorQueueItem, MonitorStats } from '../types';
 import {
-  type SpeechSettings,
-  type VoiceOption,
+  MAX_SPEECH_RATE,
+  MIN_SPEECH_RATE,
   enqueueQueueCalls,
-  getAvailableIndonesianVoices,
-  getSpeechSettings,
-  saveSpeechSettings,
+  getSpeechRate,
+  saveSpeechRate,
   stopAllAnnouncements,
-  subscribeVoicesChanged,
   testMonitorAnnouncement,
   unlockMonitorAudio,
   warmupVoices,
@@ -69,11 +67,8 @@ export function LiveMonitorPage() {
   const [clock, setClock] = useState(getWibClock);
   const [lastUpdated, setLastUpdated] = useState<string>('');
   const [soundEnabled, setSoundEnabled] = useState(false);
-  const [voiceMenuOpen, setVoiceMenuOpen] = useState(false);
-  const [voiceOptions, setVoiceOptions] = useState<VoiceOption[]>(() =>
-    getAvailableIndonesianVoices()
-  );
-  const [speechSettings, setSpeechSettings] = useState<SpeechSettings>(() => getSpeechSettings());
+  const [speedMenuOpen, setSpeedMenuOpen] = useState(false);
+  const [speechRate, setSpeechRate] = useState<number>(() => getSpeechRate());
   const [spotlightCallout, setSpotlightCallout] = useState<MonitorQueueItem | null>(null);
   const [justCalledKeys, setJustCalledKeys] = useState<Set<string>>(() => new Set());
   const [isFullscreen, setIsFullscreen] = useState<boolean>(() =>
@@ -84,7 +79,7 @@ export function LiveMonitorPage() {
   const knownActiveKeysRef = useRef<Set<string> | null>(null);
   const spotlightTimerRef = useRef<number | null>(null);
   const highlightTimerRef = useRef<number | null>(null);
-  const voicePopoverRef = useRef<HTMLDivElement | null>(null);
+  const speedPopoverRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     soundEnabledRef.current = soundEnabled;
@@ -92,12 +87,7 @@ export function LiveMonitorPage() {
 
   useEffect(() => {
     warmupVoices();
-    setVoiceOptions(getAvailableIndonesianVoices());
-    const unsubVoices = subscribeVoicesChanged(() => {
-      setVoiceOptions(getAvailableIndonesianVoices());
-    });
     return () => {
-      unsubVoices();
       stopAllAnnouncements();
       if (spotlightTimerRef.current !== null) window.clearTimeout(spotlightTimerRef.current);
       if (highlightTimerRef.current !== null) window.clearTimeout(highlightTimerRef.current);
@@ -105,14 +95,14 @@ export function LiveMonitorPage() {
   }, []);
 
   useEffect(() => {
-    if (!voiceMenuOpen) return;
+    if (!speedMenuOpen) return;
     const handlePointerDown = (e: MouseEvent) => {
-      if (voicePopoverRef.current && !voicePopoverRef.current.contains(e.target as Node)) {
-        setVoiceMenuOpen(false);
+      if (speedPopoverRef.current && !speedPopoverRef.current.contains(e.target as Node)) {
+        setSpeedMenuOpen(false);
       }
     };
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setVoiceMenuOpen(false);
+      if (e.key === 'Escape') setSpeedMenuOpen(false);
     };
     document.addEventListener('mousedown', handlePointerDown);
     document.addEventListener('keydown', handleKeyDown);
@@ -120,7 +110,7 @@ export function LiveMonitorPage() {
       document.removeEventListener('mousedown', handlePointerDown);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [voiceMenuOpen]);
+  }, [speedMenuOpen]);
 
   const triggerVisualCallout = useCallback((items: MonitorQueueItem[]) => {
     if (items.length === 0) return;
@@ -205,10 +195,9 @@ export function LiveMonitorPage() {
     }
   };
 
-  const updateSpeechConfig = (patch: Partial<SpeechSettings>) => {
-    const next: SpeechSettings = { ...speechSettings, ...patch };
-    setSpeechSettings(next);
-    saveSpeechSettings(next);
+  const handleChangeSpeechRate = (nextRate: number) => {
+    const saved = saveSpeechRate(nextRate);
+    setSpeechRate(saved);
   };
 
   const handleTestVoice = () => {
@@ -337,7 +326,7 @@ export function LiveMonitorPage() {
 
           {/* Right: Controls + Real-Time WIB Clock */}
           <div className="flex shrink-0 items-center gap-2.5 lg:gap-3.5">
-            <div ref={voicePopoverRef} className="relative flex items-center gap-1.5">
+            <div ref={speedPopoverRef} className="relative flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={toggleSound}
@@ -358,28 +347,25 @@ export function LiveMonitorPage() {
 
               <button
                 type="button"
-                onClick={() => {
-                  setVoiceOptions(getAvailableIndonesianVoices());
-                  setVoiceMenuOpen((v) => !v);
-                }}
-                aria-expanded={voiceMenuOpen}
-                aria-label="Pilih Suara Pembaca"
-                title="Pilih jenis suara & tes panggilan"
+                onClick={() => setSpeedMenuOpen((v) => !v)}
+                aria-expanded={speedMenuOpen}
+                aria-label="Atur Kecepatan Suara"
+                title="Atur kecepatan suara panggilan & tes suara"
                 className={`inline-flex h-9 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-bold transition-colors whitespace-nowrap shrink-0 ${
-                  voiceMenuOpen
+                  speedMenuOpen
                     ? 'border-[#2B825B] bg-[#2B825B] text-white'
                     : 'border-[#B5DEC8] bg-white text-[#145339] hover:bg-[#EDF8F2]'
                 }`}
               >
                 <SlidersHorizontal className="h-3.5 w-3.5" />
-                <span className="hidden lg:inline">Suara</span>
+                <span className="font-mono tabular-nums">{speechRate.toFixed(2)}x</span>
               </button>
 
-              {voiceMenuOpen && (
-                <div className="absolute top-11 right-0 z-40 w-80 rounded-2xl border border-[#CBE3D4] bg-white p-4 text-left text-[#113324] shadow-xl">
+              {speedMenuOpen && (
+                <div className="absolute top-11 right-0 z-40 w-76 rounded-2xl border border-[#CBE3D4] bg-white p-4 text-left text-[#113324] shadow-xl">
                   <div className="flex items-center justify-between gap-2 border-b border-[#E6F2EB] pb-2.5">
                     <p className="text-xs font-extrabold text-[#113E2B]">
-                      Pengaturan Suara Panggilan
+                      Kecepatan Suara Panggilan
                     </p>
                     <button
                       type="button"
@@ -393,66 +379,53 @@ export function LiveMonitorPage() {
 
                   <div className="mt-3 space-y-3">
                     <div>
-                      <label
-                        htmlFor="tv-voice-select"
-                        className="block text-[11px] font-bold text-[#35634E]"
-                      >
-                        Suara Bahasa Indonesia di Perangkat Ini
-                      </label>
-                      <select
-                        id="tv-voice-select"
-                        value={speechSettings.voiceURI}
-                        onChange={(e) => updateSpeechConfig({ voiceURI: e.target.value })}
-                        className="mt-1 w-full rounded-lg border border-[#CBE3D4] bg-[#F7FCF9] px-2.5 py-2 text-xs font-medium text-[#113324] focus:border-[#2B825B] focus:outline-none"
-                      >
-                        <option value="">Otomatis (Utamakan Suara Pria)</option>
-                        {voiceOptions.map((v) => (
-                          <option key={v.voiceURI} value={v.voiceURI}>
-                            {v.name} (
-                            {v.genderHint === 'male'
-                              ? 'Pria'
-                              : v.genderHint === 'female'
-                                ? 'Wanita'
-                                : 'Standar'}
-                            )
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div>
-                      <p className="text-[11px] font-bold text-[#35634E]">Karakter Nada Suara</p>
-                      <div className="mt-1 grid grid-cols-2 gap-1.5 rounded-lg bg-[#EEF7F2] p-1">
-                        <button
-                          type="button"
-                          onClick={() => updateSpeechConfig({ toneMode: 'male-prefer' })}
-                          className={`rounded-md px-2 py-1.5 text-[11px] font-bold transition-colors ${
-                            speechSettings.toneMode === 'male-prefer'
-                              ? 'bg-[#2B825B] text-white'
-                              : 'text-[#2A5E46] hover:text-[#113E2B]'
-                          }`}
-                        >
-                          Nada Pria (Berat)
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => updateSpeechConfig({ toneMode: 'default' })}
-                          className={`rounded-md px-2 py-1.5 text-[11px] font-bold transition-colors ${
-                            speechSettings.toneMode === 'default'
-                              ? 'bg-[#2B825B] text-white'
-                              : 'text-[#2A5E46] hover:text-[#113E2B]'
-                          }`}
-                        >
-                          Normal Bawaan
-                        </button>
+                      <div className="flex items-center justify-between text-[11px] font-bold text-[#35634E]">
+                        <span>Tempo Bicara</span>
+                        <span className="font-mono text-[#145339] tabular-nums">
+                          {speechRate.toFixed(2)}x
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={MIN_SPEECH_RATE}
+                        max={MAX_SPEECH_RATE}
+                        step={0.02}
+                        value={speechRate}
+                        onChange={(e) => handleChangeSpeechRate(parseFloat(e.target.value))}
+                        aria-label="Geser kecepatan suara"
+                        className="mt-2 h-2 w-full cursor-pointer accent-[#2B825B]"
+                      />
+                      <div className="mt-1 flex justify-between text-[10px] font-medium text-[#5A826F]">
+                        <span>Lebih Pelan</span>
+                        <span>Normal (1.0x)</span>
                       </div>
                     </div>
 
-                    <p className="text-[11px] leading-relaxed text-[#4A705E]">
-                      {voiceOptions.some((v) => v.genderHint === 'male')
-                        ? 'Perangkat ini memiliki suara pria Bahasa Indonesia dan akan dipakai otomatis.'
-                        : 'Browser Chrome hanya menyediakan 1 suara Google (wanita). Untuk suara pria natural, buka Monitor TV ini lewat Microsoft Edge (suara Ardi) atau pilih suara perangkat lain jika tersedia.'}
-                    </p>
+                    <div className="grid grid-cols-3 gap-1.5 rounded-lg bg-[#EEF7F2] p-1">
+                      {(
+                        [
+                          { label: 'Pelan', rate: 0.68 },
+                          { label: 'Sedang', rate: 0.78 },
+                          { label: 'Normal', rate: 0.92 },
+                        ] as const
+                      ).map((preset) => {
+                        const active = Math.abs(speechRate - preset.rate) < 0.02;
+                        return (
+                          <button
+                            key={preset.label}
+                            type="button"
+                            onClick={() => handleChangeSpeechRate(preset.rate)}
+                            className={`rounded-md px-2 py-1.5 text-[11px] font-bold transition-colors ${
+                              active
+                                ? 'bg-[#2B825B] text-white'
+                                : 'text-[#2A5E46] hover:text-[#113E2B]'
+                            }`}
+                          >
+                            {preset.label}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
                 </div>
               )}
