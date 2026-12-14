@@ -5,11 +5,73 @@ export interface QueueCallAnnouncement {
   namaAnak: string;
 }
 
+export type VoiceGenderHint = 'male' | 'female' | 'neutral';
+export type SpeechToneMode = 'male-prefer' | 'default';
+
+export interface VoiceOption {
+  voiceURI: string;
+  name: string;
+  lang: string;
+  localService: boolean;
+  genderHint: VoiceGenderHint;
+}
+
+export interface SpeechSettings {
+  voiceURI: string; // '' = otomatis (utamakan suara pria)
+  toneMode: SpeechToneMode;
+}
+
+const SPEECH_SETTINGS_KEY = 'khitan_tv_speech_settings_v1';
+
+const MALE_VOICE_RE = /\b(ardi|andika|budi|dimas|farhan|male|pria|laki|man)\b|id-id-x-idd|id-id-x-idf/i;
+const FEMALE_VOICE_RE =
+  /\b(gadis|damayanti|siti|female|wanita|perempuan|woman)\b|id-id-x-idc|id-id-x-ide|google bahasa indonesia/i;
+
 let sharedAudioCtx: AudioContext | null = null;
 const speechQueue: QueueCallAnnouncement[] = [];
 let isSpeakingQueue = false;
 let speechSafetyTimer: number | null = null;
 let voicesInitialized = false;
+const voiceListeners = new Set<() => void>();
+
+function notifyVoiceListeners(): void {
+  for (const listener of voiceListeners) {
+    try {
+      listener();
+    } catch {
+      // ignore listener errors
+    }
+  }
+}
+
+export function getSpeechSettings(): SpeechSettings {
+  try {
+    const raw = localStorage.getItem(SPEECH_SETTINGS_KEY);
+    if (!raw) return { voiceURI: '', toneMode: 'male-prefer' };
+    const parsed = JSON.parse(raw) as Partial<SpeechSettings>;
+    return {
+      voiceURI: typeof parsed.voiceURI === 'string' ? parsed.voiceURI : '',
+      toneMode: parsed.toneMode === 'default' ? 'default' : 'male-prefer',
+    };
+  } catch {
+    return { voiceURI: '', toneMode: 'male-prefer' };
+  }
+}
+
+export function saveSpeechSettings(next: SpeechSettings): void {
+  try {
+    localStorage.setItem(SPEECH_SETTINGS_KEY, JSON.stringify(next));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function classifyVoiceGender(voice: SpeechSynthesisVoice): VoiceGenderHint {
+  const signature = `${voice.name} ${voice.voiceURI}`;
+  if (MALE_VOICE_RE.test(signature)) return 'male';
+  if (FEMALE_VOICE_RE.test(signature)) return 'female';
+  return 'neutral';
+}
 
 function getAudioContext(): AudioContext | null {
   if (typeof window === 'undefined') return null;
@@ -26,23 +88,82 @@ function getAudioContext(): AudioContext | null {
   return sharedAudioCtx;
 }
 
-function pickIndonesianVoice(): SpeechSynthesisVoice | undefined {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return undefined;
-  const voices = window.speechSynthesis.getVoices();
-  return (
-    voices.find((v) => v.lang.toLowerCase() === 'id-id' && /google|female|wanita/i.test(v.name)) ||
-    voices.find((v) => v.lang.toLowerCase().startsWith('id'))
-  );
-}
-
 /** Warm up SpeechSynthesis voice list asynchronously (needed in Chromium/Smart TVs). */
 export function warmupVoices(): void {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window) || voicesInitialized) return;
-  voicesInitialized = true;
+  if (typeof window === 'undefined' || typeof window.speechSynthesis === 'undefined') return;
+  if (!voicesInitialized) {
+    voicesInitialized = true;
+    window.speechSynthesis.addEventListener?.('voiceschanged', () => {
+      window.speechSynthesis.getVoices();
+      notifyVoiceListeners();
+    });
+  }
   window.speechSynthesis.getVoices();
-  window.speechSynthesis.addEventListener?.('voiceschanged', () => {
-    window.speechSynthesis.getVoices();
-  });
+}
+
+export function subscribeVoicesChanged(listener: () => void): () => void {
+  warmupVoices();
+  voiceListeners.add(listener);
+  return () => {
+    voiceListeners.delete(listener);
+  };
+}
+
+export function getAvailableIndonesianVoices(): VoiceOption[] {
+  if (typeof window === 'undefined' || typeof window.speechSynthesis === 'undefined') return [];
+  const voices = window.speechSynthesis.getVoices();
+  const idVoices = voices.filter((v) => v.lang.toLowerCase().startsWith('id'));
+  const mapped: VoiceOption[] = idVoices.map((v) => ({
+    voiceURI: v.voiceURI,
+    name: v.name,
+    lang: v.lang,
+    localService: v.localService,
+    genderHint: classifyVoiceGender(v),
+  }));
+
+  // Sort: male voices first, then neutral, then female
+  const weight: Record<VoiceGenderHint, number> = { male: 0, neutral: 1, female: 2 };
+  return mapped.sort((a, b) => weight[a.genderHint] - weight[b.genderHint]);
+}
+
+function pickIndonesianVoice(settings: SpeechSettings): {
+  voice: SpeechSynthesisVoice | undefined;
+  genderHint: VoiceGenderHint;
+} {
+  if (typeof window === 'undefined' || typeof window.speechSynthesis === 'undefined') {
+    return { voice: undefined, genderHint: 'neutral' };
+  }
+
+  const voices = window.speechSynthesis.getVoices();
+  if (settings.voiceURI) {
+    const chosen = voices.find((v) => v.voiceURI === settings.voiceURI);
+    if (chosen) {
+      return { voice: chosen, genderHint: classifyVoiceGender(chosen) };
+    }
+  }
+
+  const idVoices = voices.filter((v) => v.lang.toLowerCase().startsWith('id'));
+  const maleVoice = idVoices.find((v) => classifyVoiceGender(v) === 'male');
+  if (maleVoice) return { voice: maleVoice, genderHint: 'male' };
+
+  const neutralVoice = idVoices.find((v) => classifyVoiceGender(v) === 'neutral');
+  if (neutralVoice) return { voice: neutralVoice, genderHint: 'neutral' };
+
+  const exactId = idVoices.find((v) => v.lang.toLowerCase() === 'id-id') || idVoices[0];
+  if (exactId) return { voice: exactId, genderHint: classifyVoiceGender(exactId) };
+
+  return { voice: undefined, genderHint: 'neutral' };
+}
+
+function computeSpeechPitch(
+  settings: SpeechSettings,
+  pickedGender: VoiceGenderHint
+): number {
+  if (settings.toneMode === 'default') return 1.0;
+  // Native male voices (e.g. Microsoft Ardi) already sound natural at ~0.98
+  if (pickedGender === 'male') return 0.98;
+  // Lower pitch when falling back to neutral/female browser voices
+  return 0.72;
 }
 
 /** Short crisp confirmation beep when QR scanner detects a participant code. */
@@ -107,6 +228,35 @@ export function playMonitorChime(): void {
   }
 }
 
+function speakUtteranceText(text: string, onDone?: () => void): void {
+  if (typeof window === 'undefined' || typeof window.speechSynthesis === 'undefined') {
+    onDone?.();
+    return;
+  }
+
+  const settings = getSpeechSettings();
+  const { voice, genderHint } = pickIndonesianVoice(settings);
+
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.lang = voice?.lang || 'id-ID';
+  utterance.rate = 0.92;
+  utterance.pitch = computeSpeechPitch(settings, genderHint);
+  if (voice) utterance.voice = voice;
+
+  if (onDone) {
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      onDone();
+    };
+    utterance.onend = finish;
+    utterance.onerror = finish;
+  }
+
+  window.speechSynthesis.speak(utterance);
+}
+
 /**
  * Unlock browser audio & speech synthesis inside a direct user click gesture on Live Monitor TV.
  */
@@ -114,19 +264,31 @@ export function unlockMonitorAudio(): void {
   warmupVoices();
   playMonitorChime();
 
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+  if (typeof window === 'undefined' || typeof window.speechSynthesis === 'undefined') return;
   try {
     window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance('Suara panggilan antrean aktif.');
-    utterance.lang = 'id-ID';
-    utterance.rate = 0.96;
-    utterance.pitch = 1.0;
-    const idVoice = pickIndonesianVoice();
-    if (idVoice) utterance.voice = idVoice;
-    window.speechSynthesis.speak(utterance);
+    speakUtteranceText('Suara panggilan antrean aktif.');
   } catch {
     // Ignore TTS unlock failures
   }
+}
+
+/** Plays a sample callout immediately using the active voice & tone settings. */
+export function testMonitorAnnouncement(): void {
+  stopAllAnnouncements();
+  warmupVoices();
+  playMonitorChime();
+
+  if (typeof window === 'undefined' || typeof window.speechSynthesis === 'undefined') return;
+  window.setTimeout(() => {
+    try {
+      speakUtteranceText(
+        'Perhatian. Nomor urut 1, ananda Ahmad Fauzan, silakan menuju ruang tindakan.'
+      );
+    } catch {
+      // ignore
+    }
+  }, 650);
 }
 
 export function stopAllAnnouncements(): void {
@@ -136,7 +298,7 @@ export function stopAllAnnouncements(): void {
     window.clearTimeout(speechSafetyTimer);
     speechSafetyTimer = null;
   }
-  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+  if (typeof window !== 'undefined' && typeof window.speechSynthesis !== 'undefined') {
     try {
       window.speechSynthesis.cancel();
     } catch {
@@ -180,16 +342,6 @@ function processSpeechQueue(): void {
   // Wait 650ms after chime so Ding-Dong finishes clearly before voice starts
   window.setTimeout(() => {
     try {
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = 'id-ID';
-      utterance.rate = 0.92;
-      utterance.pitch = 1.0;
-
-      const idVoice = pickIndonesianVoice();
-      if (idVoice) {
-        utterance.voice = idVoice;
-      }
-
       let settled = false;
       const doneOnce = () => {
         if (settled) return;
@@ -197,12 +349,9 @@ function processSpeechQueue(): void {
         advanceNext();
       };
 
-      utterance.onend = doneOnce;
-      utterance.onerror = doneOnce;
-
       // Safety fallback in case a Smart TV browser never fires onend
       speechSafetyTimer = window.setTimeout(doneOnce, 9000);
-      window.speechSynthesis.speak(utterance);
+      speakUtteranceText(text, doneOnce);
     } catch {
       advanceNext();
     }
