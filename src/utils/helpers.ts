@@ -1,4 +1,10 @@
-import type { ActionStatus, MedicalCheckResult, MedicalWarningItem, Participant } from '../types';
+import type {
+  ActionStatus,
+  MedicalCheckResult,
+  MedicalWarningItem,
+  Participant,
+  SessionConfigItem,
+} from '../types';
 
 export const LOGO_DARUL_IMAN = '/assets/aistudio/LOGO_YAYASANN_88c252c0.png';
 export const LOGO_AL_ANDALUS = '/assets/aistudio/image_5efbdc2d.png';
@@ -132,7 +138,10 @@ function escapeCsvCell(value: string): string {
   return safe;
 }
 
-export function exportParticipantsCsv(participants: Participant[]): void {
+export function exportParticipantsCsv(
+  participants: Participant[],
+  sessions: SessionConfigItem[] = DEFAULT_SESSION_CONFIG
+): void {
   const headers = [
     'ID Peserta',
     'Nama Anak',
@@ -141,7 +150,9 @@ export function exportParticipantsCsv(participants: Participant[]): void {
     'Alamat',
     'No. WhatsApp',
     'Sumber',
-    'Status WA',
+    'Jadwal Sesi',
+    'Status WA Awal',
+    'Status WA H-5',
     'Status Kehadiran',
     'No. Urut',
     'Jam Datang',
@@ -156,6 +167,7 @@ export function exportParticipantsCsv(participants: Participant[]): void {
 
   const rows = participants.map((p) => {
     const med = checkMedicalWarnings(p);
+    const session = resolveParticipantSession(p, sessions);
     return [
       p.id,
       p.namaAnak,
@@ -164,7 +176,9 @@ export function exportParticipantsCsv(participants: Participant[]): void {
       p.alamat,
       p.wa,
       p.sumber,
+      p.sesi || formatSessionLabel(session),
       isWaSent(p.statusWa) ? 'Terkirim' : 'Belum Dikirim',
+      isWaSent(p.statusWaH5) ? 'Terkirim' : 'Belum Dikirim',
       isCheckedIn(p.statusKehadiran) ? 'Hadir' : 'Belum Hadir',
       formatQueueNumber(p.noUrut),
       p.jamDatang || '-',
@@ -251,4 +265,131 @@ export function formatUsia(usia?: string | number | null): string {
     return `${str} Tahun`;
   }
   return str;
+}
+
+export const DEFAULT_SESSION_CONFIG: SessionConfigItem[] = [
+  { id: 1, nama: 'Sesi 1', jam: '08.00 – 10.00 WIB', minUrutDaftar: 1, maxUrutDaftar: 14 },
+  { id: 2, nama: 'Sesi 2', jam: '10.00 – 12.00 WIB', minUrutDaftar: 15, maxUrutDaftar: 28 },
+  { id: 3, nama: 'Sesi 3', jam: '13.00 – 15.00 WIB', minUrutDaftar: 29, maxUrutDaftar: 41 },
+  { id: 4, nama: 'Sesi 4', jam: '15.00 – 17.00 WIB', minUrutDaftar: 42, maxUrutDaftar: null },
+];
+
+export function parseRegistrationNumber(id: string): number {
+  const match = String(id || '').match(/\d+/);
+  return match ? parseInt(match[0], 10) : Number.MAX_SAFE_INTEGER;
+}
+
+export function formatSessionLabel(session: SessionConfigItem): string {
+  return `${session.nama} (${session.jam})`;
+}
+
+/**
+ * Resolves which session (1–4) a participant belongs to based on registration ID number (KHT-001 -> 1).
+ * Falls back gracefully to Sesi 4 for newer registration numbers beyond configured bounds.
+ */
+export function resolveParticipantSession(
+  participant: Pick<Participant, 'id'>,
+  sessions: SessionConfigItem[]
+): SessionConfigItem {
+  const safeSessions = sessions.length === 4 ? sessions : DEFAULT_SESSION_CONFIG;
+  const regNum = parseRegistrationNumber(participant.id);
+
+  if (regNum !== Number.MAX_SAFE_INTEGER) {
+    for (const s of safeSessions) {
+      const upperOk = s.maxUrutDaftar === null || regNum <= s.maxUrutDaftar;
+      if (regNum >= s.minUrutDaftar && upperOk) {
+        return s;
+      }
+    }
+  }
+
+  return safeSessions[safeSessions.length - 1];
+}
+
+/**
+ * Splits all participants evenly across 4 sessions by ascending registration ID order,
+ * preserving each session's configured jam.
+ */
+export function buildBalancedSessionConfig(
+  participants: Pick<Participant, 'id'>[],
+  currentConfig: SessionConfigItem[] = DEFAULT_SESSION_CONFIG
+): SessionConfigItem[] {
+  const sortedNums = participants
+    .map((p) => parseRegistrationNumber(p.id))
+    .filter((n) => n !== Number.MAX_SAFE_INTEGER)
+    .sort((a, b) => a - b);
+
+  const times =
+    currentConfig.length === 4
+      ? currentConfig.map((c) => c.jam)
+      : DEFAULT_SESSION_CONFIG.map((c) => c.jam);
+
+  if (sortedNums.length < 4) {
+    return DEFAULT_SESSION_CONFIG.map((item, idx) => ({
+      ...item,
+      jam: times[idx] || item.jam,
+    }));
+  }
+
+  const total = sortedNums.length;
+  const baseSize = Math.floor(total / 4);
+  const remainder = total % 4;
+  const sizes = [0, 1, 2, 3].map((i) => baseSize + (i < remainder ? 1 : 0));
+
+  const end1 = sortedNums[sizes[0] - 1];
+  const start2 = sortedNums[sizes[0]];
+  const end2 = sortedNums[sizes[0] + sizes[1] - 1];
+  const start3 = sortedNums[sizes[0] + sizes[1]];
+  const end3 = sortedNums[sizes[0] + sizes[1] + sizes[2] - 1];
+  const start4 = sortedNums[sizes[0] + sizes[1] + sizes[2]];
+
+  return [
+    { id: 1, nama: 'Sesi 1', jam: times[0], minUrutDaftar: sortedNums[0], maxUrutDaftar: end1 },
+    { id: 2, nama: 'Sesi 2', jam: times[1], minUrutDaftar: start2, maxUrutDaftar: end2 },
+    { id: 3, nama: 'Sesi 3', jam: times[2], minUrutDaftar: start3, maxUrutDaftar: end3 },
+    { id: 4, nama: 'Sesi 4', jam: times[3], minUrutDaftar: start4, maxUrutDaftar: null },
+  ];
+}
+
+/** Returns start hour (e.g. 13 from "13.00 – 15.00 WIB") for early-arrival helper notice at Check-in. */
+export function getSessionStartHour(session: SessionConfigItem): number | null {
+  const match = session.jam.match(/(\d{1,2})[.:]\d{2}/);
+  return match ? parseInt(match[1], 10) : null;
+}
+
+export function buildWhatsappH5Url(
+  peserta: Pick<Participant, 'id' | 'namaAnak' | 'wa'>,
+  session: SessionConfigItem
+): string {
+  const phone = normalizeWaPhone(peserta.wa);
+  const origin = typeof window !== 'undefined' ? window.location.origin : '';
+  const pesan = `Assalamu'alaikum warahmatullahi wabarakatuh.
+
+Yth. Bapak/Ibu Wali dari ananda *${peserta.namaAnak}*,
+
+InsyaAllah 5 hari lagi acara *Khitan Massal 2026* akan segera dilaksanakan pada:
+📅 *Hari/Tanggal:* Senin, 28 Desember 2026
+📍 *Lokasi:* Pesantren Islam Internasional Al-Andalus Putri
+
+Agar proses khitan berjalan tertib, nyaman, dan ananda tidak menunggu terlalu lama di ruang tunggu, kami membagi kedatangan peserta menjadi *4 Sesi*. Ananda terjadwal pada:
+
+🗓️ *Jadwal Sesi Ananda:* *${session.nama}*
+⏰ *Waktu Hadir:* *${session.jam}*
+🆔 *ID Peserta:* ${peserta.id}
+
+Mohon ananda hadir *15–30 menit sebelum jam sesi* tersebut dimulai (tidak perlu datang terlalu pagi bagi peserta sesi siang/sore).
+
+*Pengingat Persiapan:*
+- Pastikan ananda sudah sarapan sebelum berangkat.
+- Mengenakan sarung atau celana yang longgar.
+- Menunjukkan QR Code pada *Kartu Kedatangan Digital* di meja registrasi:
+👉 ${origin}/?id=${peserta.id}
+
+Semoga Allah mudahkan dan berkahi acara khitan ananda. Terima kasih atas kerja samanya.
+
+Wassalamu'alaikum warahmatullahi wabarakatuh.
+*Panitia Khitan Massal 2026*
+*Pesantren Islam Internasional Al-Andalus Putri & Pemdes Balekambang*`;
+
+  return `https://wa.me/${phone}?text=${encodeURIComponent(pesan)}`;
 }

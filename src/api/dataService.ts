@@ -1,19 +1,89 @@
-import type { ActionStatus, CardData, CheckinResult, MonitorStats, Participant } from '../types';
+import type {
+  ActionStatus,
+  CardData,
+  CheckinResult,
+  MonitorStats,
+  Participant,
+  SessionConfigItem,
+} from '../types';
 import {
   setCachedCard,
   setCachedMonitorStats,
   setCachedParticipants,
 } from '../utils/cache';
 import {
+  DEFAULT_SESSION_CONFIG,
+  formatSessionLabel,
   isCheckedIn,
   isWaSent,
   normalizeActionStatus,
   parseQueueNumber,
+  resolveParticipantSession,
 } from '../utils/helpers';
 import * as gasApi from './gasApi';
 import { isSupabaseEnabled, supabase } from './supabaseClient';
 
 export { isSupabaseEnabled };
+
+const SESSION_CONFIG_STORAGE_KEY = 'khitan_session_config_v1';
+const WA_H5_LOCAL_SENT_KEY = 'khitan_wa_h5_sent_v1';
+
+function isMissingSchemaError(err: { code?: string; message?: string } | null | undefined): boolean {
+  if (!err) return false;
+  const code = (err.code || '').toUpperCase();
+  const msg = (err.message || '').toLowerCase();
+  return (
+    code === '42703' ||
+    code === '42P01' ||
+    code === 'PGRST204' ||
+    code === 'PGRST205' ||
+    msg.includes('does not exist') ||
+    msg.includes('could not find')
+  );
+}
+
+function getLocalWaH5Set(): Set<string> {
+  try {
+    const raw = localStorage.getItem(WA_H5_LOCAL_SENT_KEY);
+    if (!raw) return new Set();
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? new Set(parsed.map(String)) : new Set();
+  } catch {
+    return new Set();
+  }
+}
+
+function saveLocalWaH5Sent(id: string): void {
+  try {
+    const set = getLocalWaH5Set();
+    set.add(id);
+    localStorage.setItem(WA_H5_LOCAL_SENT_KEY, JSON.stringify(Array.from(set)));
+  } catch {
+    // ignore storage limits
+  }
+}
+
+export function getLocalSessionConfig(): SessionConfigItem[] {
+  try {
+    const raw = localStorage.getItem(SESSION_CONFIG_STORAGE_KEY);
+    if (!raw) return DEFAULT_SESSION_CONFIG;
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed) && parsed.length === 4) {
+      return parsed as SessionConfigItem[];
+    }
+    return DEFAULT_SESSION_CONFIG;
+  } catch {
+    return DEFAULT_SESSION_CONFIG;
+  }
+}
+
+function saveLocalSessionConfig(config: SessionConfigItem[]): void {
+  try {
+    localStorage.setItem(SESSION_CONFIG_STORAGE_KEY, JSON.stringify(config));
+  } catch {
+    // ignore storage errors
+  }
+}
 
 interface SupabasePesertaRow {
   id: string;
@@ -24,6 +94,8 @@ interface SupabasePesertaRow {
   wa: string | null;
   sumber: string | null;
   status_wa: string | null;
+  status_wa_h5?: string | null;
+  sesi?: string | null;
   status_kehadiran: string | null;
   no_urut: number | null;
   jam_datang: string | null;
@@ -35,7 +107,11 @@ interface SupabasePesertaRow {
   pendarahan: string | null;
 }
 
-function rowToParticipant(row: SupabasePesertaRow): Participant {
+function rowToParticipant(row: SupabasePesertaRow, localH5Set?: Set<string>): Participant {
+  const h5Set = localH5Set ?? getLocalWaH5Set();
+  const dbH5 = row.status_wa_h5 || '';
+  const mergedH5 = isWaSent(dbH5) || h5Set.has(row.id) ? 'Terkirim' : dbH5 || 'Belum Dikirim';
+
   return {
     id: row.id,
     namaAnak: row.nama_anak ?? '',
@@ -45,6 +121,8 @@ function rowToParticipant(row: SupabasePesertaRow): Participant {
     wa: row.wa ?? '',
     sumber: row.sumber || 'Online',
     statusWa: row.status_wa || 'Belum Dikirim',
+    statusWaH5: mergedH5,
+    sesi: row.sesi ?? '',
     statusKehadiran: row.status_kehadiran || 'Belum Hadir',
     noUrut: row.no_urut != null ? String(row.no_urut) : '',
     jamDatang: row.jam_datang ?? '',
@@ -129,7 +207,10 @@ export async function fetchParticipants(): Promise<Participant[]> {
         throw new Error(`Database error: ${error.message}`);
       }
 
-      const list = ((data ?? []) as SupabasePesertaRow[]).map(rowToParticipant);
+      const localH5Set = getLocalWaH5Set();
+      const list = ((data ?? []) as SupabasePesertaRow[]).map((row) =>
+        rowToParticipant(row, localH5Set)
+      );
       if (list.length > 0) {
         setCachedParticipants(list);
       }
@@ -444,8 +525,8 @@ export async function fillActionRooms(
 
 /**
  * Pulls all registrants from Google Sheets (GAS ?action=list) and upserts them into Supabase.
- * Preserves live Hari H progress (statusKehadiran = Hadir, noUrut, statusTindakan) already recorded in Supabase
- * while importing any newly added/pasted registrants and updated phone/medical fields from Google Sheets.
+ * Preserves live Hari H progress (statusKehadiran = Hadir, noUrut, statusTindakan) and session/H-5 fields
+ * already recorded in Supabase while importing any newly added/pasted registrants from Google Sheets.
  */
 export async function syncSheetsToSupabase(): Promise<{
   totalSynced: number;
@@ -457,7 +538,7 @@ export async function syncSheetsToSupabase(): Promise<{
 
   const [sheetList, existingRes] = await Promise.all([
     gasApi.fetchParticipants(),
-    supabase.from('peserta').select('id, status_wa, status_kehadiran, no_urut, jam_datang, status_tindakan'),
+    supabase.from('peserta').select('*'),
   ]);
 
   if (existingRes.error) {
@@ -469,10 +550,18 @@ export async function syncSheetsToSupabase(): Promise<{
     throw new Error(`Gagal membaca data Supabase: ${existingRes.error.message}`);
   }
 
+  const existingRows = (existingRes.data ?? []) as Partial<SupabasePesertaRow>[];
+  const hasSessionColumns =
+    existingRows.length === 0
+      ? false
+      : 'sesi' in existingRows[0] && 'status_wa_h5' in existingRows[0];
+
   const existingMap = new Map<string, Partial<SupabasePesertaRow>>();
-  for (const row of (existingRes.data ?? []) as Partial<SupabasePesertaRow>[]) {
+  for (const row of existingRows) {
     if (row.id) existingMap.set(row.id, row);
   }
+
+  const activeSessionConfig = getLocalSessionConfig();
 
   // Deduplicate by ID (keep last occurrence) so accidental duplicate rows in Sheets never break upsert
   const uniqueSheetMap = new Map<string, Participant>();
@@ -486,16 +575,14 @@ export async function syncSheetsToSupabase(): Promise<{
   let newlyAdded = 0;
   const nowIso = new Date().toISOString();
 
-  const payload = Array.from(uniqueSheetMap.values()).map((p) => {
+  const buildRowPayload = (p: Participant, includeSessionFields: boolean) => {
     const existing = existingMap.get(p.id);
-    if (!existing) newlyAdded++;
-
     const existingPresent = isCheckedIn(existing?.status_kehadiran);
     const sheetPresent = isCheckedIn(p.statusKehadiran);
     const sheetUrutNum = parseQueueNumber(p.noUrut);
     const safeSheetUrut = sheetUrutNum !== Number.MAX_SAFE_INTEGER ? sheetUrutNum : null;
 
-    return {
+    const base: Record<string, unknown> = {
       id: p.id,
       nama_anak: p.namaAnak,
       usia: p.usia,
@@ -505,8 +592,7 @@ export async function syncSheetsToSupabase(): Promise<{
       sumber: p.sumber || 'Online',
       status_wa:
         isWaSent(existing?.status_wa) || isWaSent(p.statusWa) ? 'Terkirim' : 'Belum Dikirim',
-      status_kehadiran:
-        existingPresent || sheetPresent ? 'Hadir' : 'Belum Hadir',
+      status_kehadiran: existingPresent || sheetPresent ? 'Hadir' : 'Belum Hadir',
       no_urut: existingPresent && existing?.no_urut != null ? existing.no_urut : safeSheetUrut,
       jam_datang: existingPresent && existing?.jam_datang ? existing.jam_datang : p.jamDatang,
       status_tindakan: existingPresent
@@ -519,14 +605,42 @@ export async function syncSheetsToSupabase(): Promise<{
       pendarahan: p.pendarahan,
       updated_at: nowIso,
     };
-  });
 
-  // Upsert in clean chunks of 200 rows
+    if (includeSessionFields) {
+      const resolvedSession = resolveParticipantSession(p, activeSessionConfig);
+      base.sesi = existing?.sesi || p.sesi || formatSessionLabel(resolvedSession);
+      base.status_wa_h5 =
+        isWaSent(existing?.status_wa_h5) || isWaSent(p.statusWaH5)
+          ? 'Terkirim'
+          : 'Belum Dikirim';
+    }
+
+    return base;
+  };
+
+  const uniqueList = Array.from(uniqueSheetMap.values());
+  for (const p of uniqueList) {
+    if (!existingMap.has(p.id)) newlyAdded++;
+  }
+
+  let includeSessionFields = hasSessionColumns;
   const chunkSize = 200;
-  for (let i = 0; i < payload.length; i += chunkSize) {
-    const chunk = payload.slice(i, i + chunkSize);
+  for (let i = 0; i < uniqueList.length; i += chunkSize) {
+    const slice = uniqueList.slice(i, i + chunkSize);
+    const chunk = slice.map((p) => buildRowPayload(p, includeSessionFields));
     const { error } = await supabase.from('peserta').upsert(chunk, { onConflict: 'id' });
     if (error) {
+      if (includeSessionFields && isMissingSchemaError(error)) {
+        includeSessionFields = false;
+        const fallbackChunk = slice.map((p) => buildRowPayload(p, false));
+        const { error: retryErr } = await supabase
+          .from('peserta')
+          .upsert(fallbackChunk, { onConflict: 'id' });
+        if (retryErr) {
+          throw new Error(`Gagal menyinkronkan ke Supabase: ${retryErr.message}`);
+        }
+        continue;
+      }
       if (error.message.toLowerCase().includes('permission denied')) {
         throw new Error(
           'Izin tulis tabel "peserta" di Supabase belum dibuka. Jalankan perintah GRANT di SQL Editor Supabase terlebih dahulu.'
@@ -537,9 +651,147 @@ export async function syncSheetsToSupabase(): Promise<{
   }
 
   return {
-    totalSynced: payload.length,
+    totalSynced: uniqueList.length,
     newlyAdded,
   };
+}
+
+/**
+ * Loads the 4-session schedule config from Supabase (if table exists) with localStorage fallback.
+ */
+export async function fetchSessionConfig(): Promise<{
+  config: SessionConfigItem[];
+  dbSchemaReady: boolean;
+}> {
+  const localConfig = getLocalSessionConfig();
+  if (!isSupabaseEnabled || !supabase) {
+    return { config: localConfig, dbSchemaReady: false };
+  }
+
+  const { data, error } = await supabase
+    .from('pengaturan_sesi')
+    .select('config')
+    .eq('id', 'default')
+    .maybeSingle();
+
+  if (error) {
+    if (isMissingSchemaError(error)) {
+      return { config: localConfig, dbSchemaReady: false };
+    }
+    return { config: localConfig, dbSchemaReady: true };
+  }
+
+  const dbConfig = data?.config;
+  if (Array.isArray(dbConfig) && dbConfig.length === 4) {
+    const typed = dbConfig as SessionConfigItem[];
+    saveLocalSessionConfig(typed);
+    return { config: typed, dbSchemaReady: true };
+  }
+
+  return { config: localConfig, dbSchemaReady: true };
+}
+
+/**
+ * Saves 4-session config and updates every participant's `sesi` label in Supabase (with graceful fallback).
+ */
+export async function saveSessionConfigAndSyncPeserta(
+  config: SessionConfigItem[],
+  participants: Participant[]
+): Promise<{ savedToDb: boolean; sqlNeeded: boolean }> {
+  saveLocalSessionConfig(config);
+
+  if (!isSupabaseEnabled || !supabase) {
+    return { savedToDb: false, sqlNeeded: false };
+  }
+
+  const nowIso = new Date().toISOString();
+  const { error: cfgError } = await supabase
+    .from('pengaturan_sesi')
+    .upsert({ id: 'default', config, updated_at: nowIso }, { onConflict: 'id' });
+
+  if (cfgError) {
+    if (isMissingSchemaError(cfgError)) {
+      return { savedToDb: false, sqlNeeded: true };
+    }
+    throw new Error(`Gagal menyimpan pengaturan sesi: ${cfgError.message}`);
+  }
+
+  // Update `sesi` field per session group in Supabase (at most 4 clean UPDATE queries)
+  for (const session of config) {
+    const ids = participants
+      .filter((p) => resolveParticipantSession(p, config).id === session.id)
+      .map((p) => p.id);
+
+    if (ids.length === 0) continue;
+
+    const { error: rowErr } = await supabase
+      .from('peserta')
+      .update({
+        sesi: formatSessionLabel(session),
+        updated_at: nowIso,
+      })
+      .in('id', ids);
+
+    if (rowErr) {
+      if (isMissingSchemaError(rowErr)) {
+        return { savedToDb: false, sqlNeeded: true };
+      }
+      throw new Error(`Gagal memperbarui kolom sesi peserta: ${rowErr.message}`);
+    }
+  }
+
+  return { savedToDb: true, sqlNeeded: false };
+}
+
+/**
+ * Marks H-5 session WhatsApp confirmation as sent in Supabase (plus localStorage fallback).
+ */
+export async function markWaH5Sent(id: string): Promise<{ ok: boolean; savedToDb: boolean }> {
+  saveLocalWaH5Sent(id);
+
+  if (!isSupabaseEnabled || !supabase) {
+    return { ok: true, savedToDb: false };
+  }
+
+  const { error } = await supabase
+    .from('peserta')
+    .update({ status_wa_h5: 'Terkirim', updated_at: new Date().toISOString() })
+    .eq('id', id);
+
+  if (error) {
+    if (isMissingSchemaError(error)) {
+      return { ok: true, savedToDb: false };
+    }
+    throw new Error(`Gagal menyimpan status WA H-5: ${error.message}`);
+  }
+
+  return { ok: true, savedToDb: true };
+}
+
+/**
+ * Resets a participant's check-in & medical status back to Belum Hadir (for clearing test/simulation data).
+ */
+export async function resetParticipantCheckin(id: string): Promise<{ ok: boolean }> {
+  if (isSupabaseEnabled && supabase) {
+    const { error } = await supabase
+      .from('peserta')
+      .update({
+        status_kehadiran: 'Belum Hadir',
+        no_urut: null,
+        jam_datang: '',
+        status_tindakan: 'Menunggu',
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', id);
+
+    if (error) {
+      throw new Error(`Gagal mereset status peserta: ${error.message}`);
+    }
+    return { ok: true };
+  }
+
+  await gasApi.updateTindakanStatus(id, 'Menunggu');
+  return { ok: true };
 }
 
 /**

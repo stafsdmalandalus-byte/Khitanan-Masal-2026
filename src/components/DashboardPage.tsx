@@ -16,13 +16,22 @@ import {
 } from 'lucide-react';
 import {
   fetchParticipants,
+  fetchSessionConfig,
+  getLocalSessionConfig,
   isSupabaseEnabled,
+  saveSessionConfigAndSyncPeserta,
   subscribePesertaRealtime,
   syncSheetsToSupabase,
 } from '../api/dataService';
-import type { Participant } from '../types';
+import type { Participant, SessionConfigItem } from '../types';
 import { getCachedParticipants, setCachedParticipants } from '../utils/cache';
-import { exportParticipantsCsv, isCheckedIn, isWaSent } from '../utils/helpers';
+import {
+  exportParticipantsCsv,
+  formatSessionLabel,
+  isCheckedIn,
+  isWaSent,
+  resolveParticipantSession,
+} from '../utils/helpers';
 import { CheckinTab } from './CheckinTab';
 import { AllLogosStrip, InstitutionLogo } from './InstitutionLogo';
 import { MedicalControlTab } from './MedicalControlTab';
@@ -46,6 +55,10 @@ export function DashboardPage() {
   const [participants, setParticipants] = useState<Participant[]>(
     () => getCachedParticipants() ?? []
   );
+  const [sessionConfig, setSessionConfig] = useState<SessionConfigItem[]>(
+    () => getLocalSessionConfig()
+  );
+  const [sessionDbReady, setSessionDbReady] = useState<boolean>(true);
   const [loading, setLoading] = useState<boolean>(() => getCachedParticipants() === null);
   const [refreshing, setRefreshing] = useState(false);
   const [syncingSheets, setSyncingSheets] = useState(false);
@@ -74,8 +87,13 @@ export function DashboardPage() {
         setError(null);
       }
       try {
-        const list = await fetchParticipants();
+        const [list, sessionRes] = await Promise.all([
+          fetchParticipants(),
+          fetchSessionConfig(),
+        ]);
         setParticipants(list);
+        setSessionConfig(sessionRes.config);
+        setSessionDbReady(sessionRes.dbSchemaReady);
         setLastSyncedAt(formatNowWib());
         setError(null);
         if (mode === 'manual') {
@@ -160,13 +178,31 @@ export function DashboardPage() {
       });
       return;
     }
-    exportParticipantsCsv(participants);
+    exportParticipantsCsv(participants, sessionConfig);
     showToast({
       type: 'success',
       title: 'Rekap CSV berhasil diunduh',
       message: `${participants.length} data peserta siap dibuka di Excel / Google Sheets.`,
     });
   };
+
+  const handleSaveSessionConfig = useCallback(
+    async (nextConfig: SessionConfigItem[]) => {
+      const res = await saveSessionConfigAndSyncPeserta(nextConfig, participants);
+      setSessionConfig(nextConfig);
+      setSessionDbReady(!res.sqlNeeded);
+      setParticipants((prev) => {
+        const next = prev.map((item) => ({
+          ...item,
+          sesi: formatSessionLabel(resolveParticipantSession(item, nextConfig)),
+        }));
+        setCachedParticipants(next);
+        return next;
+      });
+      return res;
+    },
+    [participants]
+  );
 
   const handleUpdateLocalParticipant = useCallback((id: string, patch: Partial<Participant>) => {
     setParticipants((prev) => {
@@ -465,6 +501,9 @@ export function DashboardPage() {
             <WaConfirmTab
               participants={participants}
               loading={loading}
+              sessionConfig={sessionConfig}
+              sessionDbReady={sessionDbReady}
+              onSaveSessionConfig={handleSaveSessionConfig}
               onUpdateLocalParticipant={handleUpdateLocalParticipant}
             />
           )}
@@ -472,6 +511,7 @@ export function DashboardPage() {
           {activeTab === 'checkin' && (
             <CheckinTab
               participants={participants}
+              sessionConfig={sessionConfig}
               onUpdateLocalParticipant={handleUpdateLocalParticipant}
               onRefreshAll={() => loadData('silent')}
             />
@@ -481,6 +521,7 @@ export function DashboardPage() {
             <MedicalControlTab
               participants={participants}
               loading={loading}
+              sessionConfig={sessionConfig}
               onUpdateLocalParticipant={handleUpdateLocalParticipant}
             />
           )}

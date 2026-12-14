@@ -49,6 +49,9 @@ function normalizeParticipant(raw: Record<string, unknown>): Participant {
         'konfirmasiWa',
         'waStatus',
       ]) || 'Belum Dikirim',
+    statusWaH5:
+      pickString(raw, ['statusWaH5', 'status_wa_h5', 'waH5', 'statusH5']) || 'Belum Dikirim',
+    sesi: pickString(raw, ['sesi', 'Sesi', 'jadwalSesi', 'sesiPenanganan']),
     statusKehadiran:
       pickString(raw, ['statusKehadiran', 'status_kehadiran', 'kehadiran', 'hadir']) || 'Belum Hadir',
     noUrut: pickString(raw, ['noUrut', 'no_urut', 'nomorUrut', 'antrean']),

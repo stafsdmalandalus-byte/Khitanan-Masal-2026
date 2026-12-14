@@ -113,6 +113,40 @@ grant usage on schema public to anon, authenticated;
 grant select, insert, update on table public.peserta to anon, authenticated;
 grant execute on function public.checkin_peserta(text) to anon, authenticated;
 
+-- ============================================================================
+-- PEMBARUAN PENGATURAN 4 SESI PENANGANAN & WA H-5
+-- (Aman dijalankan ulang / idempoten)
+-- ============================================================================
+alter table public.peserta
+  add column if not exists sesi text not null default '',
+  add column if not exists status_wa_h5 text not null default 'Belum Dikirim';
+
+create table if not exists public.pengaturan_sesi (
+  id text primary key,
+  config jsonb not null default '[]'::jsonb,
+  updated_at timestamptz not null default now()
+);
+
+alter table public.pengaturan_sesi enable row level security;
+
+drop policy if exists "Allow anon read pengaturan_sesi" on public.pengaturan_sesi;
+create policy "Allow anon read pengaturan_sesi"
+  on public.pengaturan_sesi for select
+  using (true);
+
+drop policy if exists "Allow anon insert pengaturan_sesi" on public.pengaturan_sesi;
+create policy "Allow anon insert pengaturan_sesi"
+  on public.pengaturan_sesi for insert
+  with check (true);
+
+drop policy if exists "Allow anon update pengaturan_sesi" on public.pengaturan_sesi;
+create policy "Allow anon update pengaturan_sesi"
+  on public.pengaturan_sesi for update
+  using (true)
+  with check (true);
+
+grant select, insert, update on table public.pengaturan_sesi to anon, authenticated;
+
 -- Aktifkan Supabase Realtime agar Live Monitor TV & Tab Medis update instan (< 1 detik)
 do $$
 begin
@@ -124,6 +158,16 @@ begin
       and tablename = 'peserta'
   ) then
     alter publication supabase_realtime add table public.peserta;
+  end if;
+
+  if not exists (
+    select 1
+    from pg_publication_tables
+    where pubname = 'supabase_realtime'
+      and schemaname = 'public'
+      and tablename = 'pengaturan_sesi'
+  ) then
+    alter publication supabase_realtime add table public.pengaturan_sesi;
   end if;
 end
 $$;

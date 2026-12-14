@@ -1,5 +1,15 @@
 export type ActionStatus = 'Menunggu' | 'Sedang Ditangani' | 'Selesai';
 
+export type SessionId = 1 | 2 | 3 | 4;
+
+export interface SessionConfigItem {
+  id: SessionId;
+  nama: string;
+  jam: string;
+  minUrutDaftar: number;
+  maxUrutDaftar: number | null;
+}
+
 export interface Participant {
   id: string;
   namaAnak: string;
@@ -9,6 +19,8 @@ export interface Participant {
   wa: string;
   sumber: string;
   statusWa: string;
+  statusWaH5: string;
+  sesi: string;
   statusKehadiran: string;
   noUrut: string;
   jamDatang: string;

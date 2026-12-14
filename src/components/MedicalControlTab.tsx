@@ -17,15 +17,18 @@ import {
   broadcastRecallCallout,
   completeAndAutoCallNext,
   fillActionRooms,
+  resetParticipantCheckin,
   updateTindakanStatus,
 } from '../api/dataService';
-import type { ActionStatus, Participant } from '../types';
+import type { ActionStatus, Participant, SessionConfigItem } from '../types';
 import {
+  DEFAULT_SESSION_CONFIG,
   checkMedicalWarnings,
   formatQueueNumber,
   formatUsia,
   isCheckedIn,
   parseQueueNumber,
+  resolveParticipantSession,
 } from '../utils/helpers';
 import { ConfirmModal } from './ConfirmModal';
 import { useToast } from './ToastProvider';
@@ -35,6 +38,7 @@ const AUTO_CALL_STORAGE_KEY = 'khitan_auto_call_next_v1';
 interface MedicalControlTabProps {
   participants: Participant[];
   loading: boolean;
+  sessionConfig?: SessionConfigItem[];
   onUpdateLocalParticipant: (id: string, patch: Partial<Participant>) => void;
 }
 
@@ -51,6 +55,7 @@ interface PendingStatusChange {
 export function MedicalControlTab({
   participants,
   loading,
+  sessionConfig = DEFAULT_SESSION_CONFIG,
   onUpdateLocalParticipant,
 }: MedicalControlTabProps) {
   const { showToast } = useToast();
@@ -265,6 +270,33 @@ export function MedicalControlTab({
     }
   };
 
+  const handleResetTestCheckin = async (participant: Participant) => {
+    setUpdatingId(participant.id);
+    setEditDoneParticipant(null);
+    try {
+      await resetParticipantCheckin(participant.id);
+      onUpdateLocalParticipant(participant.id, {
+        statusKehadiran: 'Belum Hadir',
+        noUrut: '',
+        jamDatang: '',
+        statusTindakan: 'Menunggu',
+      });
+      showToast({
+        type: 'success',
+        title: 'Status check-in direset',
+        message: `${participant.namaAnak} (${participant.id}) dikembalikan ke Belum Hadir.`,
+      });
+    } catch (err) {
+      showToast({
+        type: 'error',
+        title: 'Gagal mereset status peserta',
+        message: err instanceof Error ? err.message : 'Periksa koneksi lalu coba lagi.',
+      });
+    } finally {
+      setUpdatingId(null);
+    }
+  };
+
   const freeRoomsCount = Math.max(0, MAX_ACTION_ROOMS - activeParticipants.length);
 
   return (
@@ -466,6 +498,7 @@ export function MedicalControlTab({
             const medical = checkMedicalWarnings(peserta);
             const isUpdating = updatingId === peserta.id;
             const queueStr = formatQueueNumber(peserta.noUrut);
+            const participantSession = resolveParticipantSession(peserta, sessionConfig);
 
             return (
               <article
@@ -516,6 +549,8 @@ export function MedicalControlTab({
                       <span className="font-mono font-semibold text-[#064E3B] tabular-nums">
                         {peserta.id}
                       </span>
+                      <span aria-hidden="true">·</span>
+                      <span className="font-semibold text-[#004D40]">{participantSession.nama}</span>
                       <span aria-hidden="true">·</span>
                       <span>{formatUsia(peserta.usia)}</span>
                       <span aria-hidden="true">·</span>
@@ -756,6 +791,15 @@ export function MedicalControlTab({
               >
                 <Clock className="h-4 w-4" />
                 Kembalikan ke "Menunggu"
+              </button>
+              <button
+                type="button"
+                disabled={updatingId === editDoneParticipant.id}
+                onClick={() => handleResetTestCheckin(editDoneParticipant)}
+                className="flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-xs font-bold text-red-700 transition-colors hover:bg-red-100 disabled:opacity-60"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                Reset ke "Belum Hadir" (Hapus Uji Coba)
               </button>
               <button
                 type="button"

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Html5Qrcode } from 'html5-qrcode';
 import {
   AlertTriangle,
+  CalendarClock,
   Camera,
   CameraOff,
   CheckCircle2,
@@ -13,20 +14,24 @@ import {
   X,
 } from 'lucide-react';
 import { checkinParticipant } from '../api/dataService';
-import type { Participant } from '../types';
+import type { Participant, SessionConfigItem } from '../types';
 import { playScanBeep } from '../utils/audio';
 import {
+  DEFAULT_SESSION_CONFIG,
   checkMedicalWarnings,
   extractParticipantIdFromQr,
   formatQueueNumber,
   formatUsia,
+  getSessionStartHour,
   isCheckedIn,
+  resolveParticipantSession,
 } from '../utils/helpers';
 import { ConfirmModal } from './ConfirmModal';
 import { useToast } from './ToastProvider';
 
 interface CheckinTabProps {
   participants: Participant[];
+  sessionConfig?: SessionConfigItem[];
   onUpdateLocalParticipant: (id: string, patch: Partial<Participant>) => void;
   onRefreshAll: () => Promise<void>;
 }
@@ -42,6 +47,7 @@ interface QueueModalState {
 
 export function CheckinTab({
   participants,
+  sessionConfig = DEFAULT_SESSION_CONFIG,
   onUpdateLocalParticipant,
   onRefreshAll,
 }: CheckinTabProps) {
@@ -85,6 +91,27 @@ export function CheckinTab({
     () => (selectedParticipant ? checkMedicalWarnings(selectedParticipant) : null),
     [selectedParticipant]
   );
+
+  const selectedSession = useMemo(
+    () =>
+      selectedParticipant
+        ? resolveParticipantSession(selectedParticipant, sessionConfig)
+        : null,
+    [selectedParticipant, sessionConfig]
+  );
+
+  const isArrivingEarlyForSession = useMemo(() => {
+    if (!selectedSession) return false;
+    const startHour = getSessionStartHour(selectedSession);
+    if (startHour === null) return false;
+    const wibHourStr = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Jakarta',
+      hour: '2-digit',
+      hour12: false,
+    }).format(new Date());
+    const currentWibHour = parseInt(wibHourStr, 10);
+    return Number.isFinite(currentWibHour) && currentWibHour < startHour;
+  }, [selectedSession]);
 
   const autocompleteResults = useMemo(() => {
     const trimmed = query.trim().toLowerCase();
@@ -726,6 +753,35 @@ export function CheckinTab({
               </div>
             )}
 
+            {/* Informational Session & Early-Arrival Note (Non-blocking — Always Allow Check-in) */}
+            {selectedSession && !alreadyPresent && (
+              <div
+                className={`flex items-start gap-2.5 rounded-xl border px-4 py-3 text-xs leading-relaxed ${
+                  isArrivingEarlyForSession
+                    ? 'border-amber-200 bg-amber-50 text-amber-950'
+                    : 'border-[#CBE5DD] bg-[#ECF8F5] text-[#004D40]'
+                }`}
+              >
+                <CalendarClock
+                  className={`mt-0.5 h-4 w-4 shrink-0 ${
+                    isArrivingEarlyForSession ? 'text-[#D97706]' : 'text-[#004D40]'
+                  }`}
+                />
+                <div>
+                  <span className="font-extrabold">
+                    Jadwal: {selectedSession.nama} ({selectedSession.jam})
+                  </span>
+                  {isArrivingEarlyForSession && (
+                    <span>
+                      {' '}
+                      — Peserta datang lebih awal dari jadwal sesinya; tetap boleh langsung
+                      check-in &amp; diproses antreannya.
+                    </span>
+                  )}
+                </div>
+              </div>
+            )}
+
             {/* Verification Details Grid */}
             <div className="grid grid-cols-2 gap-4 rounded-xl border border-slate-200 bg-slate-50/70 p-4 sm:grid-cols-3">
               <div>
@@ -760,6 +816,12 @@ export function CheckinTab({
                   {selectedParticipant.tinggiBadan
                     ? `${selectedParticipant.tinggiBadan}${/cm/i.test(selectedParticipant.tinggiBadan) ? '' : ' cm'}`
                     : '-'}
+                </p>
+              </div>
+              <div>
+                <p className="text-xs font-medium text-slate-500">Jadwal Sesi</p>
+                <p className="mt-0.5 text-sm font-bold text-[#004D40]">
+                  {selectedSession ? `${selectedSession.nama} (${selectedSession.jam})` : '-'}
                 </p>
               </div>
               <div className="col-span-2 sm:col-span-3">
