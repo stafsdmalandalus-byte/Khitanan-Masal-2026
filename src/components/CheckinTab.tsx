@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Html5Qrcode } from 'html5-qrcode';
 import {
   AlertTriangle,
+  ArrowLeft,
   CalendarClock,
   Camera,
   CameraOff,
@@ -77,6 +78,8 @@ export function CheckinTab({
   const [dropdownOpen, setDropdownOpen] = useState(false);
 
   // Selected participant & check-in state
+  const scannerSectionRef = useRef<HTMLElement | null>(null);
+  const verificationSectionRef = useRef<HTMLElement | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [checkingIn, setCheckingIn] = useState(false);
   const [confirmCheckinOpen, setConfirmCheckinOpen] = useState(false);
@@ -86,6 +89,18 @@ export function CheckinTab({
     () => (selectedId ? participants.find((p) => p.id === selectedId) ?? null : null),
     [participants, selectedId]
   );
+
+  useEffect(() => {
+    if (!selectedId) return;
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+      window.requestAnimationFrame(() => {
+        verificationSectionRef.current?.scrollIntoView({
+          behavior: 'smooth',
+          block: 'start',
+        });
+      });
+    }
+  }, [selectedId]);
 
   const selectedMedical = useMemo(
     () => (selectedParticipant ? checkMedicalWarnings(selectedParticipant) : null),
@@ -433,14 +448,27 @@ export function CheckinTab({
     setSelectedId(null);
     setQuery('');
     lastScannedRef.current = '';
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+      window.requestAnimationFrame(() => {
+        scannerSectionRef.current?.scrollIntoView({
+          behavior: 'smooth',
+          block: 'start',
+        });
+      });
+    }
   };
 
   const alreadyPresent = selectedParticipant ? isCheckedIn(selectedParticipant.statusKehadiran) : false;
 
   return (
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-      {/* Left Column: Input Method (QR Scanner / Name Search) */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 lg:col-span-5">
+      {/* Left Column: Input Method (QR Scanner / Name Search) — Hidden on mobile while verifying a scanned participant */}
+      <section
+        ref={scannerSectionRef}
+        className={`scroll-mt-20 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 lg:col-span-5 ${
+          selectedParticipant ? 'hidden lg:block' : ''
+        }`}
+      >
         <h2 className="text-base font-bold text-slate-900">Identifikasi Peserta Hari H</h2>
         <p className="mt-1 text-xs text-slate-500">
           Scan QR pada Kartu Kedatangan Digital atau cari manual minimal 3 huruf.
@@ -655,8 +683,13 @@ export function CheckinTab({
         )}
       </section>
 
-      {/* Right Column: Participant Verification Card */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 lg:col-span-7">
+      {/* Right Column: Participant Verification Card — Appears immediately at top on mobile once scanned/selected */}
+      <section
+        ref={verificationSectionRef}
+        className={`scroll-mt-20 rounded-2xl border border-slate-200 bg-white p-4 sm:p-6 lg:col-span-7 ${
+          !selectedParticipant ? 'hidden lg:block' : ''
+        }`}
+      >
         {!selectedParticipant ? (
           <div className="flex h-full min-h-[320px] flex-col items-center justify-center text-center">
             <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-slate-100 text-slate-400">
@@ -671,15 +704,17 @@ export function CheckinTab({
             </p>
           </div>
         ) : (
-          <div className="space-y-5">
+          <div className="space-y-3.5 sm:space-y-5">
             {/* Header Row */}
-            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4">
-              <div>
-                <p className="text-xs font-semibold text-slate-500">Verifikasi Data Peserta</p>
-                <h3 className="mt-0.5 text-2xl font-extrabold tracking-tight text-slate-900">
+            <div className="flex flex-wrap items-start justify-between gap-2.5 border-b border-slate-100 pb-3 sm:gap-3 sm:pb-4">
+              <div className="min-w-0">
+                <p className="text-[11px] font-semibold text-slate-500 sm:text-xs">
+                  Verifikasi Data Peserta
+                </p>
+                <h3 className="mt-0.5 text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">
                   {selectedParticipant.namaAnak}
                 </h3>
-                <p className="mt-1 text-xs text-slate-500">
+                <p className="mt-0.5 text-xs text-slate-500 sm:mt-1">
                   <span className="font-mono font-bold text-[#064E3B] tabular-nums">
                     {selectedParticipant.id}
                   </span>
@@ -690,9 +725,10 @@ export function CheckinTab({
               <button
                 type="button"
                 onClick={resetForNextParticipant}
-                className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-50"
+                className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-100"
               >
-                Ganti Peserta
+                <ArrowLeft className="h-3.5 w-3.5" />
+                Scan / Cari Lagi
               </button>
             </div>
 
@@ -700,7 +736,7 @@ export function CheckinTab({
             {selectedMedical?.hasWarning && (
               <div
                 role="alert"
-                className="rounded-2xl border-2 border-red-600 bg-red-50 p-4 text-red-950 shadow-xs"
+                className="rounded-2xl border-2 border-red-600 bg-red-50 p-3.5 text-red-950 shadow-xs sm:p-4"
               >
                 <div className="flex items-start gap-3">
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-600 text-white">
@@ -783,7 +819,7 @@ export function CheckinTab({
             )}
 
             {/* Verification Details Grid */}
-            <div className="grid grid-cols-2 gap-4 rounded-xl border border-slate-200 bg-slate-50/70 p-4 sm:grid-cols-3">
+            <div className="grid grid-cols-2 gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 sm:grid-cols-3 sm:gap-4 sm:p-4">
               <div>
                 <p className="text-xs font-medium text-slate-500">ID Peserta</p>
                 <p className="mt-0.5 font-mono text-sm font-bold text-[#064E3B] tabular-nums">
@@ -826,7 +862,9 @@ export function CheckinTab({
               </div>
               <div className="col-span-2 sm:col-span-3">
                 <p className="text-xs font-medium text-slate-500">Alamat</p>
-                <p className="mt-0.5 text-sm text-slate-700">{selectedParticipant.alamat || '-'}</p>
+                <p className="mt-0.5 line-clamp-2 text-xs text-slate-700 sm:line-clamp-none sm:text-sm">
+                  {selectedParticipant.alamat || '-'}
+                </p>
               </div>
             </div>
 
