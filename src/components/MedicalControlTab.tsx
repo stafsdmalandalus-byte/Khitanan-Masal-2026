@@ -1,11 +1,13 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   BellRing,
   CheckCircle2,
   Clock,
   Loader2,
+  Minus,
   Play,
+  Plus,
   RotateCcw,
   Search,
   Stethoscope,
@@ -13,11 +15,17 @@ import {
   X,
 } from 'lucide-react';
 import {
-  MAX_ACTION_ROOMS,
+  MAX_ACTION_ROOMS_LIMIT,
+  MIN_ACTION_ROOMS,
   broadcastRecallCallout,
+  clampActionRooms,
   completeAndAutoCallNext,
+  fetchActionRoomsCapacity,
   fillActionRooms,
+  getLocalActionRoomsCapacity,
   resetParticipantCheckin,
+  saveActionRoomsCapacity,
+  subscribeActionRoomsRealtime,
   updateTindakanStatus,
 } from '../api/dataService';
 import type { ActionStatus, Participant, SessionConfigItem } from '../types';
@@ -68,6 +76,10 @@ export function MedicalControlTab({
   const [pendingChange, setPendingChange] = useState<PendingStatusChange | null>(null);
   const [fillingSlots, setFillingSlots] = useState(false);
   const [recallingId, setRecallingId] = useState<string | null>(null);
+  const [actionRoomsCapacity, setActionRoomsCapacity] = useState<number>(() =>
+    getLocalActionRoomsCapacity()
+  );
+  const [savingCapacity, setSavingCapacity] = useState(false);
   const [autoCallEnabled, setAutoCallEnabled] = useState<boolean>(() => {
     try {
       const saved = localStorage.getItem(AUTO_CALL_STORAGE_KEY);
@@ -76,6 +88,50 @@ export function MedicalControlTab({
       return true;
     }
   });
+
+  useEffect(() => {
+    let active = true;
+    fetchActionRoomsCapacity()
+      .then((cap) => {
+        if (active) setActionRoomsCapacity(cap);
+      })
+      .catch(() => {});
+
+    const unsub = subscribeActionRoomsRealtime((cap) => {
+      setActionRoomsCapacity(cap);
+    });
+
+    return () => {
+      active = false;
+      unsub();
+    };
+  }, []);
+
+  const handleChangeRoomsCapacity = async (nextRaw: number) => {
+    const nextCap = clampActionRooms(nextRaw);
+    if (nextCap === actionRoomsCapacity || savingCapacity) return;
+    const prevCap = actionRoomsCapacity;
+    setActionRoomsCapacity(nextCap);
+    setSavingCapacity(true);
+    try {
+      const saved = await saveActionRoomsCapacity(nextCap);
+      setActionRoomsCapacity(saved);
+      showToast({
+        type: 'success',
+        title: `Kapasitas diubah ke ${saved} ruang tindakan`,
+        message: `Maksimal ${saved} anak ditangani bersamaan & tersinkron ke Live Monitor TV.`,
+      });
+    } catch (err) {
+      setActionRoomsCapacity(prevCap);
+      showToast({
+        type: 'error',
+        title: 'Gagal mengubah kapasitas ruang',
+        message: err instanceof Error ? err.message : 'Periksa koneksi internet lalu coba lagi.',
+      });
+    } finally {
+      setSavingCapacity(false);
+    }
+  };
 
   const toggleAutoCall = () => {
     setAutoCallEnabled((prev) => {
@@ -161,7 +217,7 @@ export function MedicalControlTab({
       if (nextStatus === 'Selesai' && previousStatus === 'Sedang Ditangani') {
         const result = await completeAndAutoCallNext(participant.id, {
           autoCall: autoCallEnabled,
-          maxSlots: MAX_ACTION_ROOMS,
+          maxSlots: actionRoomsCapacity,
         });
 
         if (result.promoted) {
@@ -207,7 +263,7 @@ export function MedicalControlTab({
     if (fillingSlots) return;
     setFillingSlots(true);
     try {
-      const promoted = await fillActionRooms(MAX_ACTION_ROOMS, count);
+      const promoted = await fillActionRooms(actionRoomsCapacity, count);
       if (promoted.length === 0) {
         showToast({
           type: 'info',
@@ -215,7 +271,7 @@ export function MedicalControlTab({
           message:
             waitingParticipants.length === 0
               ? 'Semua peserta yang hadir sudah ditangani atau belum ada antrean menunggu.'
-              : `Seluruh ${MAX_ACTION_ROOMS} ruang tindakan saat ini sudah terisi penuh.`,
+              : `Seluruh ${actionRoomsCapacity} ruang tindakan saat ini sudah terisi penuh.`,
         });
         return;
       }
@@ -297,36 +353,66 @@ export function MedicalControlTab({
     }
   };
 
-  const freeRoomsCount = Math.max(0, MAX_ACTION_ROOMS - activeParticipants.length);
+  const freeRoomsCount = Math.max(0, actionRoomsCapacity - activeParticipants.length);
+  const slotDisplayCount = Math.max(actionRoomsCapacity, activeParticipants.length);
 
   return (
     <div className="space-y-4">
-      {/* 5-Room Treatment Capacity & Auto-Call TV Control Panel */}
+      {/* Configurable Treatment Capacity & Auto-Call TV Control Panel */}
       <section className="rounded-2xl border border-[#CBE5DD] bg-white p-4 shadow-xs">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center gap-2">
+          <div className="space-y-2.5">
+            <div className="flex flex-wrap items-center gap-2.5">
               <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#004D40] px-2.5 py-1 text-xs font-extrabold text-white">
                 <Stethoscope className="h-3.5 w-3.5 text-[#F2C200]" />
-                Kapasitas {MAX_ACTION_ROOMS} Ruang Tindakan
+                Kapasitas {actionRoomsCapacity} Ruang Tindakan
               </span>
+
+              {/* Quick +/- Room Capacity Stepper (1 - 20) */}
+              <div
+                className="inline-flex items-center rounded-xl border border-[#CBE5DD] bg-[#F4FAF7] p-0.5"
+                title="Atur jumlah anak/ruang yang ditangani bersamaan (1–20)"
+              >
+                <button
+                  type="button"
+                  disabled={savingCapacity || actionRoomsCapacity <= MIN_ACTION_ROOMS}
+                  onClick={() => handleChangeRoomsCapacity(actionRoomsCapacity - 1)}
+                  aria-label="Kurangi kapasitas ruang tindakan"
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-[#004D40] transition-colors hover:bg-white disabled:opacity-35"
+                >
+                  <Minus className="h-3.5 w-3.5" />
+                </button>
+                <span className="min-w-[66px] px-2 text-center font-mono text-xs font-extrabold text-[#004D40] tabular-nums">
+                  {actionRoomsCapacity} Ruang
+                </span>
+                <button
+                  type="button"
+                  disabled={savingCapacity || actionRoomsCapacity >= MAX_ACTION_ROOMS_LIMIT}
+                  onClick={() => handleChangeRoomsCapacity(actionRoomsCapacity + 1)}
+                  aria-label="Tambah kapasitas ruang tindakan"
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-[#004D40] transition-colors hover:bg-white disabled:opacity-35"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                </button>
+              </div>
+
               <span
                 className={`font-mono text-xs font-bold tabular-nums ${
-                  activeParticipants.length >= MAX_ACTION_ROOMS
+                  activeParticipants.length >= actionRoomsCapacity
                     ? 'text-amber-700'
                     : 'text-[#004D40]'
                 }`}
               >
-                {activeParticipants.length} / {MAX_ACTION_ROOMS} Terisi
+                {activeParticipants.length} / {actionRoomsCapacity} Terisi
                 {waitingParticipants.length > 0
-                  ? ` · ${waitingParticipants.length} Menunggu di Ruang Tunggu`
+                  ? ` · ${waitingParticipants.length} Menunggu`
                   : ''}
               </span>
             </div>
 
-            {/* 5 Visual Room Slots */}
+            {/* Dynamic Visual Room Slots */}
             <div className="flex flex-wrap items-center gap-1.5">
-              {Array.from({ length: MAX_ACTION_ROOMS }).map((_, idx) => {
+              {Array.from({ length: slotDisplayCount }).map((_, idx) => {
                 const occupant = activeParticipants[idx];
                 return (
                   <div

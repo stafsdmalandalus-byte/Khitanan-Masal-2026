@@ -27,6 +27,12 @@ export { isSupabaseEnabled };
 
 const SESSION_CONFIG_STORAGE_KEY = 'khitan_session_config_v1';
 const WA_H5_LOCAL_SENT_KEY = 'khitan_wa_h5_sent_v1';
+const ACTION_ROOMS_STORAGE_KEY = 'khitan_action_rooms_v1';
+const ACTION_ROOMS_CHANNEL = 'khitan-action-rooms-sync';
+
+export const DEFAULT_ACTION_ROOMS = 5;
+export const MIN_ACTION_ROOMS = 1;
+export const MAX_ACTION_ROOMS_LIMIT = 20;
 
 function isMissingSchemaError(err: { code?: string; message?: string } | null | undefined): boolean {
   if (!err) return false;
@@ -692,6 +698,140 @@ export async function fetchSessionConfig(): Promise<{
   }
 
   return { config: localConfig, dbSchemaReady: true };
+}
+
+export function clampActionRooms(value: number): number {
+  if (!Number.isFinite(value)) return DEFAULT_ACTION_ROOMS;
+  return Math.min(MAX_ACTION_ROOMS_LIMIT, Math.max(MIN_ACTION_ROOMS, Math.round(value)));
+}
+
+export function getLocalActionRoomsCapacity(): number {
+  try {
+    const raw = localStorage.getItem(ACTION_ROOMS_STORAGE_KEY);
+    if (!raw) return DEFAULT_ACTION_ROOMS;
+    return clampActionRooms(parseInt(raw, 10));
+  } catch {
+    return DEFAULT_ACTION_ROOMS;
+  }
+}
+
+function saveLocalActionRoomsCapacity(capacity: number): number {
+  const safe = clampActionRooms(capacity);
+  try {
+    localStorage.setItem(ACTION_ROOMS_STORAGE_KEY, String(safe));
+  } catch {
+    // ignore storage errors
+  }
+  return safe;
+}
+
+/**
+ * Loads concurrent treatment room capacity from Supabase (`pengaturan_sesi` id='action_rooms')
+ * with localStorage fallback.
+ */
+export async function fetchActionRoomsCapacity(): Promise<number> {
+  const localVal = getLocalActionRoomsCapacity();
+  if (!isSupabaseEnabled || !supabase) {
+    return localVal;
+  }
+
+  const { data, error } = await supabase
+    .from('pengaturan_sesi')
+    .select('config')
+    .eq('id', 'action_rooms')
+    .maybeSingle();
+
+  if (error || !data?.config) {
+    return localVal;
+  }
+
+  const rawCap = (data.config as { capacity?: unknown }).capacity;
+  const parsed = typeof rawCap === 'number' ? rawCap : Number(rawCap);
+  if (Number.isFinite(parsed) && parsed >= MIN_ACTION_ROOMS) {
+    return saveLocalActionRoomsCapacity(parsed);
+  }
+
+  return localVal;
+}
+
+/**
+ * Saves concurrent treatment room capacity to Supabase & broadcasts to all open TV / panitia screens.
+ */
+export async function saveActionRoomsCapacity(capacity: number): Promise<number> {
+  const safe = saveLocalActionRoomsCapacity(capacity);
+
+  if (typeof BroadcastChannel !== 'undefined') {
+    try {
+      const bc = new BroadcastChannel(ACTION_ROOMS_CHANNEL);
+      bc.postMessage({ capacity: safe });
+      bc.close();
+    } catch {
+      // ignore BroadcastChannel failures
+    }
+  }
+
+  if (isSupabaseEnabled && supabase) {
+    const { error } = await supabase
+      .from('pengaturan_sesi')
+      .upsert(
+        { id: 'action_rooms', config: { capacity: safe }, updated_at: new Date().toISOString() },
+        { onConflict: 'id' }
+      );
+
+    if (error && !isMissingSchemaError(error)) {
+      throw new Error(`Gagal menyimpan kapasitas ruang: ${error.message}`);
+    }
+  }
+
+  return safe;
+}
+
+/**
+ * Subscribes to live treatment room capacity updates across devices & tabs.
+ */
+export function subscribeActionRoomsRealtime(onChange: (capacity: number) => void): () => void {
+  let bc: BroadcastChannel | null = null;
+  if (typeof BroadcastChannel !== 'undefined') {
+    try {
+      bc = new BroadcastChannel(ACTION_ROOMS_CHANNEL);
+      bc.onmessage = (event) => {
+        const cap = (event.data as { capacity?: unknown })?.capacity;
+        if (typeof cap === 'number' && Number.isFinite(cap)) {
+          onChange(saveLocalActionRoomsCapacity(cap));
+        }
+      };
+    } catch {
+      bc = null;
+    }
+  }
+
+  if (!isSupabaseEnabled || !supabase) {
+    return () => {
+      bc?.close();
+    };
+  }
+
+  const client = supabase;
+  const channel = client
+    .channel(`action-rooms-live-${Math.random().toString(36).slice(2, 8)}`)
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'pengaturan_sesi', filter: 'id=eq.action_rooms' },
+      (payload) => {
+        const nextRow = payload.new as { config?: { capacity?: unknown } } | undefined;
+        const rawCap = nextRow?.config?.capacity;
+        const parsed = typeof rawCap === 'number' ? rawCap : Number(rawCap);
+        if (Number.isFinite(parsed) && parsed >= MIN_ACTION_ROOMS) {
+          onChange(saveLocalActionRoomsCapacity(parsed));
+        }
+      }
+    )
+    .subscribe();
+
+  return () => {
+    bc?.close();
+    client.removeChannel(channel).catch(() => {});
+  };
 }
 
 /**

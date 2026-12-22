@@ -13,9 +13,11 @@ import {
   VolumeX,
 } from 'lucide-react';
 import {
-  MAX_ACTION_ROOMS,
+  fetchActionRoomsCapacity,
   fetchMonitorStats,
+  getLocalActionRoomsCapacity,
   isSupabaseEnabled,
+  subscribeActionRoomsRealtime,
   subscribePesertaRealtime,
   subscribeRecallCallouts,
 } from '../api/dataService';
@@ -69,6 +71,9 @@ export function LiveMonitorPage() {
   const [soundEnabled, setSoundEnabled] = useState(false);
   const [speedMenuOpen, setSpeedMenuOpen] = useState(false);
   const [speechRate, setSpeechRate] = useState<number>(() => getSpeechRate());
+  const [actionRoomsCapacity, setActionRoomsCapacity] = useState<number>(() =>
+    getLocalActionRoomsCapacity()
+  );
   const [spotlightCallout, setSpotlightCallout] = useState<MonitorQueueItem | null>(null);
   const [justCalledKeys, setJustCalledKeys] = useState<Set<string>>(() => new Set());
   const [isFullscreen, setIsFullscreen] = useState<boolean>(() =>
@@ -188,7 +193,7 @@ export function LiveMonitorPage() {
       showToast({
         type: 'success',
         title: 'Suara Panggilan TV Aktif',
-        message: 'Setiap pergantian peserta di 5 ruang tindakan akan dipanggil otomatis.',
+        message: `Setiap pergantian peserta di ${actionRoomsCapacity} ruang tindakan akan dipanggil otomatis.`,
       });
     } else {
       stopAllAnnouncements();
@@ -250,10 +255,17 @@ export function LiveMonitorPage() {
 
   useEffect(() => {
     loadMonitorData(stats === null);
+    fetchActionRoomsCapacity()
+      .then((cap) => setActionRoomsCapacity(cap))
+      .catch(() => {});
 
     // Real-time instant push via Supabase when enabled (<1s TV updates)
     const unsubscribeDb = subscribePesertaRealtime(() => {
       loadMonitorData(false);
+    });
+
+    const unsubscribeCapacity = subscribeActionRoomsRealtime((cap) => {
+      setActionRoomsCapacity(cap);
     });
 
     // Listen for manual "Panggil Ulang Suara" broadcasts from Medical Control dashboard
@@ -284,6 +296,7 @@ export function LiveMonitorPage() {
 
     return () => {
       unsubscribeDb();
+      unsubscribeCapacity();
       unsubscribeRecall();
       window.clearInterval(pollInterval);
       window.clearInterval(clockInterval);
@@ -611,7 +624,7 @@ export function LiveMonitorPage() {
               </div>
             </section>
 
-            {/* Card 3: Sedang Ditangani (5 Ruang Tindakan — Soft Mint & White) */}
+            {/* Card 3: Sedang Ditangani (Dynamic Treatment Capacity — Soft Mint & White) */}
             <section className="flex min-h-0 flex-col rounded-2xl border border-[#CBE3D4] bg-white p-4 lg:p-5 xl:col-span-3">
               <div className="flex shrink-0 items-center justify-between gap-2">
                 <div>
@@ -619,7 +632,7 @@ export function LiveMonitorPage() {
                     Sedang Ditangani
                   </h2>
                   <p className="text-[11px] font-medium text-[#4A705E] lg:text-xs">
-                    {sedangDitangani.length} dari {MAX_ACTION_ROOMS} ruang tindakan terisi
+                    {sedangDitangani.length} dari {actionRoomsCapacity} ruang tindakan terisi
                   </p>
                 </div>
                 <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E4F4EB] text-[#247A53]">
@@ -627,7 +640,13 @@ export function LiveMonitorPage() {
                 </div>
               </div>
 
-              <div className="mt-3 flex-1 space-y-2 overflow-y-auto pr-0.5">
+              <div
+                className={`mt-3 flex-1 overflow-y-auto pr-0.5 ${
+                  sedangDitangani.length > 5
+                    ? 'grid grid-cols-1 gap-1.5 sm:grid-cols-2 content-start'
+                    : 'space-y-2'
+                }`}
+              >
                 {sedangDitangani.length === 0 ? (
                   <div className="flex h-full min-h-[110px] flex-col items-center justify-center rounded-xl bg-[#F2F9F5] p-3 text-center">
                     <Clock className="h-6 w-6 text-[#64967E]" />
@@ -639,17 +658,24 @@ export function LiveMonitorPage() {
                   sedangDitangani.map((item, idx) => {
                     const itemKey = `${item.noUrut}-${item.namaAnak}`;
                     const isFreshCall = justCalledKeys.has(itemKey);
+                    const compact = sedangDitangani.length > 5;
                     return (
                       <div
                         key={`${itemKey}-${idx}`}
-                        className={`flex items-center gap-3 rounded-xl border px-3 py-2 transition-colors ${
+                        className={`flex items-center rounded-xl border transition-colors ${
+                          compact ? 'gap-2 px-2.5 py-1.5' : 'gap-3 px-3 py-2'
+                        } ${
                           isFreshCall
                             ? 'border-[#D4A100] bg-[#FEF9E7]'
                             : 'border-[#D5EBDD] bg-[#F2F9F5]'
                         }`}
                       >
                         <span
-                          className={`flex min-w-[52px] items-center justify-center rounded-lg px-2 py-1 font-mono text-lg font-extrabold tabular-nums lg:text-xl ${
+                          className={`flex shrink-0 items-center justify-center rounded-lg font-mono font-extrabold tabular-nums ${
+                            compact
+                              ? 'min-w-[40px] px-1.5 py-0.5 text-sm lg:text-base'
+                              : 'min-w-[52px] px-2 py-1 text-lg lg:text-xl'
+                          } ${
                             isFreshCall
                               ? 'bg-[#D4A100] text-[#113E2B]'
                               : 'bg-[#2B825B] text-white'
@@ -658,15 +684,19 @@ export function LiveMonitorPage() {
                           {formatQueueNumber(item.noUrut)}
                         </span>
                         <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm font-extrabold text-[#113324] lg:text-base">
+                          <p
+                            className={`truncate font-extrabold text-[#113324] ${
+                              compact ? 'text-xs lg:text-sm' : 'text-sm lg:text-base'
+                            }`}
+                          >
                             {item.namaAnak || '-'}
                           </p>
                           <p
-                            className={`text-[11px] font-semibold ${
-                              isFreshCall ? 'text-[#8C6400]' : 'text-[#3B6854]'
-                            }`}
+                            className={`truncate font-semibold ${
+                              compact ? 'text-[10px]' : 'text-[11px]'
+                            } ${isFreshCall ? 'text-[#8C6400]' : 'text-[#3B6854]'}`}
                           >
-                            {isFreshCall ? 'Baru Dipanggil — Silakan Masuk' : 'Sedang Ditangani'}
+                            {isFreshCall ? 'Baru Dipanggil — Masuk' : 'Sedang Ditangani'}
                           </p>
                         </div>
                       </div>
