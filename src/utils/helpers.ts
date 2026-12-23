@@ -367,11 +367,11 @@ export function buildWhatsappH5Url(
 
 Yth. Bapak/Ibu Wali dari ananda *${peserta.namaAnak}*,
 
-InsyaAllah 5 hari lagi acara *Khitan Massal 2026* akan segera dilaksanakan pada:
+Berikut kami sampaikan informasi jadwal kedatangan ananda untuk acara *Khitan Massal 2026* yang InsyaAllah akan dilaksanakan pada:
 📅 *Hari/Tanggal:* Senin, 28 Desember 2026
 📍 *Lokasi:* Pesantren Islam Internasional Al-Andalus Putri
 
-Agar proses khitan berjalan tertib, nyaman, dan ananda tidak menunggu terlalu lama di ruang tunggu, kami membagi kedatangan peserta menjadi *4 Sesi*. Ananda terjadwal pada:
+Agar proses khitan berjalan tertib, nyaman, dan ananda tidak menunggu terlalu lama di ruang tunggu, ananda terjadwal pada:
 
 🗓️ *Jadwal Sesi Ananda:* *${session.nama}*
 ⏰ *Waktu Hadir:* *${session.jam}*

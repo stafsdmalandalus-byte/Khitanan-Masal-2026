@@ -353,15 +353,15 @@ export function WaConfirmTab({
             }`}
           >
             <CalendarClock className={`h-4 w-4 shrink-0 ${waMode === 'h5' ? 'text-[#F2C200]' : ''}`} />
-            <span>WA Info Sesi (H-5)</span>
+            <span>WA Info Sesi</span>
           </button>
         </div>
 
         <p className="text-xs text-slate-500">
           {waMode === 'h5' ? (
             <span>
-              Mode <strong className="text-[#004D40]">H-5 Pembagian 4 Sesi</strong> — status terkirim
-              terpisah dari WA kartu awal.
+              Mode <strong className="text-[#004D40]">Info Jadwal Sesi</strong> — fleksibel
+              dikirim H-5, H-3, atau menjelang Hari H (status terkirim terpisah dari WA kartu awal).
             </span>
           ) : (
             <span>
@@ -623,7 +623,7 @@ export function WaConfirmTab({
                     <th className="px-4 py-3.5">No. WhatsApp</th>
                     <th className="px-4 py-3.5">Jadwal Sesi</th>
                     <th className="px-4 py-3.5">
-                      {waMode === 'h5' ? 'Status WA H-5' : 'Status WA Awal'}
+                      {waMode === 'h5' ? 'Status WA Sesi' : 'Status WA Awal'}
                     </th>
                     <th className="px-4 py-3.5 text-right">Aksi</th>
                   </tr>
@@ -830,13 +830,13 @@ export function WaConfirmTab({
         open={Boolean(resendTarget)}
         title={
           waMode === 'h5'
-            ? 'Kirim Ulang WA Info Sesi H-5?'
+            ? 'Kirim Ulang WA Info Sesi?'
             : 'Kirim Ulang Konfirmasi WhatsApp?'
         }
         description={
           resendTarget
             ? waMode === 'h5'
-              ? `Pesan jadwal sesi H-5 untuk ananda ${resendTarget.namaAnak} (${resendTarget.id}) sebelumnya sudah berstatus Terkirim. Apakah Anda ingin mengirim ulang?`
+              ? `Pesan jadwal sesi untuk ananda ${resendTarget.namaAnak} (${resendTarget.id}) sebelumnya sudah berstatus Terkirim. Apakah Anda ingin mengirim ulang?`
               : `Pesan konfirmasi untuk ananda ${resendTarget.namaAnak} (${resendTarget.id}) sebelumnya sudah berstatus Terkirim. Apakah Anda ingin mengirim ulang?`
             : ''
         }
