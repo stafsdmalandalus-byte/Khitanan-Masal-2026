@@ -540,6 +540,9 @@ export async function fillActionRooms(
 export async function syncSheetsToSupabase(): Promise<{
   totalSynced: number;
   newlyAdded: number;
+  removedCount: number;
+  deletePermissionNeeded: boolean;
+  orphanIds: string[];
 }> {
   if (!isSupabaseEnabled || !supabase) {
     throw new Error('Mode Hybrid Supabase belum aktif.');
@@ -659,9 +662,40 @@ export async function syncSheetsToSupabase(): Promise<{
     }
   }
 
+  // Prune rows in Supabase that were deleted from Google Sheets (e.g., duplicate entries removed in Spreadsheet)
+  let removedCount = 0;
+  let deletePermissionNeeded = false;
+  const orphanIds =
+    uniqueList.length > 0
+      ? Array.from(existingMap.keys()).filter((id) => !uniqueSheetMap.has(id))
+      : [];
+
+  if (orphanIds.length > 0) {
+    const deleteChunkSize = 100;
+    for (let i = 0; i < orphanIds.length; i += deleteChunkSize) {
+      const idSlice = orphanIds.slice(i, i + deleteChunkSize);
+      const { error: delErr } = await supabase.from('peserta').delete().in('id', idSlice);
+      if (delErr) {
+        if (
+          delErr.code === '42501' ||
+          delErr.message.toLowerCase().includes('permission denied') ||
+          delErr.message.toLowerCase().includes('row-level security')
+        ) {
+          deletePermissionNeeded = true;
+          break;
+        }
+        throw new Error(`Gagal menghapus data lama dari Supabase: ${delErr.message}`);
+      }
+      removedCount += idSlice.length;
+    }
+  }
+
   return {
     totalSynced: uniqueList.length,
     newlyAdded,
+    removedCount,
+    deletePermissionNeeded,
+    orphanIds,
   };
 }
 

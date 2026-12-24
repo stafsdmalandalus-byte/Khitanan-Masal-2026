@@ -109,8 +109,13 @@ create policy "Allow anon update peserta"
   using (true)
   with check (true);
 
+drop policy if exists "Allow anon delete peserta" on public.peserta;
+create policy "Allow anon delete peserta"
+  on public.peserta for delete
+  using (true);
+
 grant usage on schema public to anon, authenticated;
-grant select, insert, update on table public.peserta to anon, authenticated;
+grant select, insert, update, delete on table public.peserta to anon, authenticated;
 grant execute on function public.checkin_peserta(text) to anon, authenticated;
 
 -- ============================================================================

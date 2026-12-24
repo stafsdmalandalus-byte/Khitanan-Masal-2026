@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   ClipboardCheck,
   CloudDownload,
+  Copy,
   Download,
   Loader2,
   LogOut,
@@ -63,6 +64,7 @@ export function DashboardPage() {
   const [loading, setLoading] = useState<boolean>(() => getCachedParticipants() === null);
   const [refreshing, setRefreshing] = useState(false);
   const [syncingSheets, setSyncingSheets] = useState(false);
+  const [pendingDeleteOrphans, setPendingDeleteOrphans] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [lastSyncedAt, setLastSyncedAt] = useState<string>('');
 
@@ -152,13 +154,29 @@ export function DashboardPage() {
     if (!isSupabaseEnabled || syncingSheets) return;
     setSyncingSheets(true);
     try {
-      const { totalSynced, newlyAdded } = await syncSheetsToSupabase();
+      const { totalSynced, newlyAdded, removedCount, deletePermissionNeeded, orphanIds } =
+        await syncSheetsToSupabase();
       await loadData('silent');
-      showToast({
-        type: 'success',
-        title: 'Sinkronisasi Sheets selesai',
-        message: `${totalSynced} peserta diproses (${newlyAdded} pendaftar baru ditambahkan ke database cepat).`,
-      });
+      if (deletePermissionNeeded && orphanIds.length > 0) {
+        setPendingDeleteOrphans(orphanIds);
+        showToast({
+          type: 'info',
+          title: 'Sinkronisasi sebagian selesai',
+          message: `${orphanIds.length} data yang sudah dihapus di Sheets masih tertahan izin hapus Supabase (${orphanIds.join(', ')}). Klik tombol salin SQL di atas.`,
+        });
+      } else {
+        setPendingDeleteOrphans([]);
+        const parts: string[] = [];
+        if (newlyAdded > 0) parts.push(`${newlyAdded} baru ditambahkan`);
+        if (removedCount > 0) parts.push(`${removedCount} data terhapus/ganda dibersihkan`);
+        const summary =
+          parts.length > 0 ? parts.join(', ') : 'seluruh data sudah cocok dengan Spreadsheet';
+        showToast({
+          type: 'success',
+          title: 'Sinkronisasi Sheets selesai',
+          message: `${totalSynced} peserta diproses (${summary}).`,
+        });
+      }
     } catch (err) {
       showToast({
         type: 'error',
@@ -167,6 +185,32 @@ export function DashboardPage() {
       });
     } finally {
       setSyncingSheets(false);
+    }
+  };
+
+  const handleCopyDeleteSql = async () => {
+    const quotedIds = pendingDeleteOrphans.map((id) => `'${id.replace(/'/g, "''")}'`).join(', ');
+    const sql = `drop policy if exists "Allow anon delete peserta" on public.peserta;
+create policy "Allow anon delete peserta"
+  on public.peserta for delete
+  using (true);
+grant delete on table public.peserta to anon, authenticated;
+${quotedIds ? `\ndelete from public.peserta where id in (${quotedIds});` : ''}`;
+
+    try {
+      await navigator.clipboard.writeText(sql);
+      showToast({
+        type: 'success',
+        title: 'Skrip SQL disalin',
+        message:
+          'Buka Supabase -> SQL Editor -> Paste -> Run, lalu klik Sync / Refresh Data di sini.',
+      });
+    } catch {
+      showToast({
+        type: 'error',
+        title: 'Gagal menyalin otomatis',
+        message: 'Silakan salin skrip SQL dari file supabase_schema.sql.',
+      });
     }
   };
 
@@ -365,6 +409,30 @@ export function DashboardPage() {
                 <CloudDownload className="h-4 w-4" />
               )}
               Tarik Data Awal dari Sheets
+            </button>
+          </div>
+        )}
+
+        {/* Helper Banner when deleted rows in Sheets still need Supabase DELETE permission */}
+        {pendingDeleteOrphans.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3.5 text-xs text-amber-950 sm:text-sm">
+            <div className="min-w-0 flex-1">
+              <p className="font-bold">
+                Ditemukan {pendingDeleteOrphans.length} data yang sudah dihapus di Spreadsheet (
+                <span className="font-mono">{pendingDeleteOrphans.join(', ')}</span>)
+              </p>
+              <p className="mt-0.5 text-xs text-amber-800">
+                Supabase belum diberi izin hapus otomatis. Klik tombol di kanan lalu jalankan sekali
+                di Supabase → SQL Editor.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleCopyDeleteSql}
+              className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl bg-[#004D40] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#00382F] whitespace-nowrap"
+            >
+              <Copy className="h-3.5 w-3.5 text-[#F2C200]" />
+              Salin Skrip SQL Pembersih
             </button>
           </div>
         )}
