@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { DashboardPage } from './components/DashboardPage';
 import { DigitalCardPage } from './components/DigitalCardPage';
 import { LiveMonitorPage } from './components/LiveMonitorPage';
+import { OfflineIndicator } from './components/PWAInstallButton';
 import { ToastProvider } from './components/ToastProvider';
 
 type PageRoute =
@@ -30,6 +31,7 @@ export default function App() {
       {route.mode === 'card' && <DigitalCardPage participantId={route.id} />}
       {route.mode === 'monitor' && <LiveMonitorPage />}
       {route.mode === 'dashboard' && <DashboardPage />}
+      <OfflineIndicator />
     </ToastProvider>
   );
 }

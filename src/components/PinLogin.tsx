@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Delete, Lock, ShieldCheck } from 'lucide-react';
 import { AllLogosStrip } from './InstitutionLogo';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface PinLoginProps {
   onSuccess: () => void;
@@ -174,7 +175,11 @@ export function PinLogin({ onSuccess }: PinLoginProps) {
         </div>
       </div>
 
-      <p className="mt-6 text-center text-xs text-slate-400">
+      <div className="mt-5 flex justify-center">
+        <PWAInstallButton />
+      </div>
+
+      <p className="mt-4 text-center text-xs text-slate-400">
         Khusus Panitia Resmi · Pesantren Islam Internasional Al-Andalus Putri &amp; Pemdes Balekambang
       </p>
     </main>

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#004D40" />
+  <rect x="28" y="28" width="456" height="456" rx="92" fill="#F2F9F5" stroke="#F2C200" stroke-width="10" />
+  <path d="M256 76 C224 148 166 226 166 298 C166 350 206 390 256 390 C306 390 346 350 346 298 C346 226 288 148 256 76 Z" fill="#0F5132" />
+  <path d="M256 122 C236 176 196 238 196 294 C196 329 223 356 256 356 C289 356 316 329 316 294 C316 238 276 176 256 122 Z" fill="none" stroke="#F2C200" stroke-width="12" />
+  <rect x="136" y="408" width="240" height="44" rx="22" fill="#004D40" />
+  <text x="256" y="438" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="24" font-weight="800" fill="#F2C200" letter-spacing="2">KHITAN 2026</text>
+</svg>

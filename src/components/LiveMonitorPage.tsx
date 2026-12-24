@@ -36,6 +36,7 @@ import {
 import { getCachedMonitorStats } from '../utils/cache';
 import { formatQueueNumber } from '../utils/helpers';
 import { AllLogosStrip } from './InstitutionLogo';
+import { PWAInstallButton } from './PWAInstallButton';
 import { useToast } from './ToastProvider';
 
 function getWibClock() {
@@ -442,6 +443,8 @@ export function LiveMonitorPage() {
                   </div>
                 </div>
               )}
+
+              <PWAInstallButton compact />
 
               <button
                 type="button"

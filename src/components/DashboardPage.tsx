@@ -36,6 +36,7 @@ import { CheckinTab } from './CheckinTab';
 import { AllLogosStrip, InstitutionLogo } from './InstitutionLogo';
 import { MedicalControlTab } from './MedicalControlTab';
 import { ADMIN_SESSION_KEY, PinLogin } from './PinLogin';
+import { PWAInstallButton } from './PWAInstallButton';
 import { useToast } from './ToastProvider';
 import { WaConfirmTab } from './WaConfirmTab';
 
@@ -269,6 +270,7 @@ export function DashboardPage() {
 
           {/* Action Zone */}
           <div className="flex shrink-0 items-center gap-2">
+            <PWAInstallButton compact />
             {isSupabaseEnabled && (
               <button
                 type="button"
