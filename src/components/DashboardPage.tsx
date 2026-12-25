@@ -10,6 +10,7 @@ import {
   LogOut,
   MessageCircle,
   Monitor,
+  Printer,
   QrCode,
   RefreshCw,
   Stethoscope,
@@ -34,6 +35,7 @@ import {
   resolveParticipantSession,
 } from '../utils/helpers';
 import { CheckinTab } from './CheckinTab';
+import { ConsentPrintModal } from './ConsentPrintModal';
 import { AllLogosStrip, InstitutionLogo } from './InstitutionLogo';
 import { MedicalControlTab } from './MedicalControlTab';
 import { ADMIN_SESSION_KEY, PinLogin } from './PinLogin';
@@ -64,6 +66,7 @@ export function DashboardPage() {
   const [loading, setLoading] = useState<boolean>(() => getCachedParticipants() === null);
   const [refreshing, setRefreshing] = useState(false);
   const [syncingSheets, setSyncingSheets] = useState(false);
+  const [consentModalOpen, setConsentModalOpen] = useState(false);
   const [pendingDeleteOrphans, setPendingDeleteOrphans] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [lastSyncedAt, setLastSyncedAt] = useState<string>('');
@@ -306,8 +309,8 @@ ${quotedIds ? `\ndelete from public.peserta where id in (${quotedIds});` : ''}`;
                 Panel Panitia Khitan Massal 2026
               </h1>
               <p className="hidden truncate text-xs text-slate-500 sm:block">
-                Pesantren Islam Internasional Al-Andalus Putri · Pemdes Balekambang &amp; Mitra
-                {lastSyncedAt ? ` · Auto-sinkron ${lastSyncedAt} WIB` : ''}
+                Al-Andalus Putri · Pemdes Balekambang
+                {lastSyncedAt ? ` · Sinkron ${lastSyncedAt} WIB` : ''}
               </p>
             </div>
           </div>
@@ -335,6 +338,17 @@ ${quotedIds ? `\ndelete from public.peserta where id in (${quotedIds});` : ''}`;
 
             <button
               type="button"
+              onClick={() => setConsentModalOpen(true)}
+              disabled={loading || participants.length === 0}
+              title="Pratinjau & Cetak Form Persetujuan Tindakan RS Nur Hidayah (2 per A4)"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#CBE5DD] bg-[#F2F9F5] px-2.5 py-2 text-xs font-bold text-[#004D40] transition-colors hover:bg-[#E1F3EE] disabled:opacity-50 sm:px-3.5 whitespace-nowrap"
+            >
+              <Printer className="h-4 w-4 text-[#004D40]" />
+              <span className="hidden md:inline">Form Persetujuan</span>
+            </button>
+
+            <button
+              type="button"
               onClick={handleExportCsv}
               disabled={loading || participants.length === 0}
               title="Unduh Rekap Laporan CSV (Excel)"
@@ -344,15 +358,17 @@ ${quotedIds ? `\ndelete from public.peserta where id in (${quotedIds});` : ''}`;
               <span className="hidden md:inline">Export CSV</span>
             </button>
 
-            <button
-              type="button"
-              onClick={() => loadData('manual')}
-              disabled={refreshing || loading}
-              className="inline-flex min-h-[40px] items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-60 sm:px-3.5 whitespace-nowrap"
-            >
-              <RefreshCw className={`h-4 w-4 text-[#0F5132] ${refreshing ? 'animate-spin' : ''}`} />
-              <span className="hidden sm:inline">Refresh Data</span>
-            </button>
+            {!isSupabaseEnabled && (
+              <button
+                type="button"
+                onClick={() => loadData('manual')}
+                disabled={refreshing || loading}
+                className="inline-flex min-h-[40px] items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-60 sm:px-3.5 whitespace-nowrap"
+              >
+                <RefreshCw className={`h-4 w-4 text-[#0F5132] ${refreshing ? 'animate-spin' : ''}`} />
+                <span className="hidden sm:inline">Refresh</span>
+              </button>
+            )}
 
             <a
               href="/?mode=monitor"
@@ -361,7 +377,7 @@ ${quotedIds ? `\ndelete from public.peserta where id in (${quotedIds});` : ''}`;
               className="inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-[#004D40] px-3 py-2 text-xs font-bold text-white transition-colors hover:bg-[#00382F] sm:px-4 whitespace-nowrap"
             >
               <Monitor className="h-4 w-4 text-[#F2C200]" />
-              <span className="hidden sm:inline">Buka Live Monitor TV</span>
+              <span className="hidden sm:inline">Live Monitor TV</span>
               <span className="sm:hidden">Live TV</span>
             </a>
 
@@ -386,10 +402,6 @@ ${quotedIds ? `\ndelete from public.peserta where id in (${quotedIds});` : ''}`;
       </header>
 
       <main className="mx-auto max-w-7xl space-y-5 px-4 py-5 sm:px-6 sm:py-6">
-        {/* Mobile Unified 7-Logo Strip (Non-sticky to preserve mobile viewport space) */}
-        <div className="poster-strip-bg rounded-2xl border border-[#CBE5DD] px-3 py-2.5 sm:hidden">
-          <AllLogosStrip surface="light" size="xs" />
-        </div>
         {/* Initial Empty Supabase Helper Banner */}
         {isSupabaseEnabled && !loading && participants.length === 0 && !error && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3.5 text-sm text-[#064E3B]">
@@ -597,6 +609,13 @@ ${quotedIds ? `\ndelete from public.peserta where id in (${quotedIds});` : ''}`;
           )}
         </section>
       </main>
+
+      <ConsentPrintModal
+        open={consentModalOpen}
+        participants={participants}
+        sessionConfig={sessionConfig}
+        onClose={() => setConsentModalOpen(false)}
+      />
     </div>
   );
 }

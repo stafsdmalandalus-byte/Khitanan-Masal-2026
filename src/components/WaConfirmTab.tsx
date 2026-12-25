@@ -328,48 +328,34 @@ export function WaConfirmTab({
 
   return (
     <div className="space-y-4">
-      {/* Mode Switcher: WA Kartu Awal vs WA Info Sesi H-5 */}
-      <div className="flex flex-col gap-3 rounded-2xl border border-[#CBE5DD] bg-white p-3.5 sm:flex-row sm:items-center sm:justify-between">
-        <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-slate-100 p-1 sm:w-auto">
+      {/* Mode Switcher: WA Kartu Awal vs WA Info Sesi */}
+      <div className="inline-flex w-full rounded-2xl border border-[#CBE5DD] bg-white p-1.5 sm:w-auto">
+        <div className="grid w-full grid-cols-2 gap-1.5 sm:w-auto">
           <button
             type="button"
             onClick={() => setWaMode('awal')}
-            className={`flex min-h-[40px] items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-xs font-bold transition-colors whitespace-nowrap ${
+            className={`flex min-h-[40px] items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-colors whitespace-nowrap ${
               waMode === 'awal'
-                ? 'bg-white text-[#004D40] shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-[#004D40] text-white shadow-xs'
+                : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
             }`}
           >
-            <MessageCircle className="h-4 w-4 shrink-0" />
+            <MessageCircle className={`h-4 w-4 shrink-0 ${waMode === 'awal' ? 'text-[#F2C200]' : ''}`} />
             <span>WA Kartu Awal</span>
           </button>
           <button
             type="button"
             onClick={() => setWaMode('h5')}
-            className={`flex min-h-[40px] items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-xs font-bold transition-colors whitespace-nowrap ${
+            className={`flex min-h-[40px] items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-colors whitespace-nowrap ${
               waMode === 'h5'
                 ? 'bg-[#004D40] text-white shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
+                : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
             }`}
           >
             <CalendarClock className={`h-4 w-4 shrink-0 ${waMode === 'h5' ? 'text-[#F2C200]' : ''}`} />
             <span>WA Info Sesi</span>
           </button>
         </div>
-
-        <p className="text-xs text-slate-500">
-          {waMode === 'h5' ? (
-            <span>
-              Mode <strong className="text-[#004D40]">Info Jadwal Sesi</strong> — fleksibel
-              dikirim H-5, H-3, atau menjelang Hari H (status terkirim terpisah dari WA kartu awal).
-            </span>
-          ) : (
-            <span>
-              Mode <strong className="text-[#004D40]">Konfirmasi Pendaftaran</strong> — berisi link
-              Kartu Kedatangan Digital.
-            </span>
-          )}
-        </p>
       </div>
 
       {/* H-5 Session Configurator Panel */}
@@ -380,14 +366,9 @@ export function WaConfirmTab({
               <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#ECF8F5] text-[#004D40]">
                 <SlidersHorizontal className="h-4 w-4" />
               </div>
-              <div>
-                <h2 className="text-sm font-extrabold text-[#004D40]">
-                  Pengaturan 4 Sesi Penanganan (Urutan ID Pendaftar)
-                </h2>
-                <p className="text-[11px] text-slate-500">
-                  Jeda 12.00 – 13.00 WIB untuk istirahat &amp; Dzuhur. Peserta sesi berikutnya tidak menumpuk di pagi hari.
-                </p>
-              </div>
+              <h2 className="text-sm font-extrabold text-[#004D40]">
+                Atur 4 Sesi Penanganan
+              </h2>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
@@ -397,7 +378,7 @@ export function WaConfirmTab({
                 className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-900 transition-colors hover:bg-amber-100 whitespace-nowrap"
               >
                 <Sparkles className="h-3.5 w-3.5 text-[#D97706]" />
-                Bagi Rata Otomatis ({participants.length} Anak)
+                Bagi Rata ({participants.length})
               </button>
 
               <button
@@ -411,7 +392,7 @@ export function WaConfirmTab({
                 ) : (
                   <Save className="h-3.5 w-3.5 text-[#F2C200]" />
                 )}
-                Simpan &amp; Terapkan ke Database
+                Simpan Sesi
               </button>
 
               <button
@@ -419,7 +400,7 @@ export function WaConfirmTab({
                 onClick={() => setShowSessionEditor((prev) => !prev)}
                 className="min-h-[36px] rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
               >
-                {showSessionEditor ? 'Sembunyikan' : 'Atur Rentang'}
+                {showSessionEditor ? 'Tutup' : 'Ubah'}
               </button>
             </div>
           </div>
@@ -605,9 +586,6 @@ export function WaConfirmTab({
         <div className="rounded-2xl border border-slate-200 bg-white px-6 py-12 text-center">
           <UserCheck className="mx-auto h-10 w-10 text-slate-300" />
           <p className="mt-3 text-base font-bold text-slate-800">Tidak ada peserta ditemukan</p>
-          <p className="mt-1 text-sm text-slate-500">
-            Coba ubah kata kunci pencarian atau pilih filter sesi / status konfirmasi lain.
-          </p>
         </div>
       ) : (
         <>

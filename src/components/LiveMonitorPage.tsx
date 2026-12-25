@@ -70,7 +70,7 @@ export function LiveMonitorPage() {
   const [clock, setClock] = useState(getWibClock);
   const [lastUpdated, setLastUpdated] = useState<string>('');
   const [soundEnabled, setSoundEnabled] = useState(false);
-  const [speedMenuOpen, setSpeedMenuOpen] = useState(false);
+  const [controlsMenuOpen, setControlsMenuOpen] = useState(false);
   const [speechRate, setSpeechRate] = useState<number>(() => getSpeechRate());
   const [actionRoomsCapacity, setActionRoomsCapacity] = useState<number>(() =>
     getLocalActionRoomsCapacity()
@@ -85,7 +85,7 @@ export function LiveMonitorPage() {
   const knownActiveKeysRef = useRef<Set<string> | null>(null);
   const spotlightTimerRef = useRef<number | null>(null);
   const highlightTimerRef = useRef<number | null>(null);
-  const speedPopoverRef = useRef<HTMLDivElement | null>(null);
+  const controlsMenuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     soundEnabledRef.current = soundEnabled;
@@ -101,14 +101,14 @@ export function LiveMonitorPage() {
   }, []);
 
   useEffect(() => {
-    if (!speedMenuOpen) return;
+    if (!controlsMenuOpen) return;
     const handlePointerDown = (e: MouseEvent) => {
-      if (speedPopoverRef.current && !speedPopoverRef.current.contains(e.target as Node)) {
-        setSpeedMenuOpen(false);
+      if (controlsMenuRef.current && !controlsMenuRef.current.contains(e.target as Node)) {
+        setControlsMenuOpen(false);
       }
     };
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setSpeedMenuOpen(false);
+      if (e.key === 'Escape') setControlsMenuOpen(false);
     };
     document.addEventListener('mousedown', handlePointerDown);
     document.addEventListener('keydown', handleKeyDown);
@@ -116,7 +116,7 @@ export function LiveMonitorPage() {
       document.removeEventListener('mousedown', handlePointerDown);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [speedMenuOpen]);
+  }, [controlsMenuOpen]);
 
   const triggerVisualCallout = useCallback((items: MonitorQueueItem[]) => {
     if (items.length === 0) return;
@@ -313,74 +313,82 @@ export function LiveMonitorPage() {
   const antreanBerikutnya = (stats?.antreanBerikutnya ?? []).slice(0, 5);
   const lastQueueFormatted = formatQueueNumber(stats?.noUrutTerakhir);
 
+  const marqueeText =
+    'Pesantren Islam Internasional Al-Andalus Putri · Yayasan Darul Iman Wattaqwa · Pemerintah Desa Balekambang · Yayasan Islam Al-Furqon Magelang · Rumah Sakit Syariah Nur Hidayah Yogyakarta · Markaz Bersama As-Sunnah · Sedekah Kreatif · Senin, 28 Desember 2026';
+
   return (
     <div className="flex min-h-screen flex-col bg-[#F2F9F5] text-[#113324] lg:h-screen lg:overflow-hidden">
-      {/* Compact Single-Screen Smart TV Header: Soft Hijau Muda Al-Andalus + Crisp Typography */}
-      <header className="shrink-0 border-b-2 border-[#3CA370] bg-[#DFF2E7] px-4 py-2.5 text-[#113E2B] lg:px-7 lg:py-3">
-        <div className="mx-auto flex max-w-[1680px] flex-wrap items-center justify-between gap-3">
-          {/* Left/Main: Focused Event Title & Organizer */}
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <span className="inline-flex items-center gap-1.5 rounded-md border border-[#B5DEC8] bg-white px-2 py-0.5 text-[11px] font-bold tracking-wider text-[#113E2B] whitespace-nowrap">
-                <span className="h-2 w-2 rounded-full bg-[#DC2626]" />
-                LIVE
-              </span>
-              <h1 className="text-lg leading-tight font-extrabold tracking-tight text-[#0F3D29] sm:text-2xl lg:text-[26px] xl:text-[28px]">
-                Monitor Antrean Khitan Massal 2026
-              </h1>
-            </div>
-            <p className="mt-0.5 truncate text-[11px] font-medium text-[#2A5E46] sm:text-xs lg:text-sm">
-              <span className="font-bold text-[#145339]">
-                Pesantren Islam Internasional Al-Andalus Putri
-              </span>{' '}
-              · Yayasan Darul Iman Wattaqwa · Pemdes Balekambang · YIAF Magelang &amp; Mitra · Senin,
-              28 Desember 2026
-            </p>
+      {/* Compact Single-Screen Smart TV Header */}
+      <header className="shrink-0 border-b-2 border-[#3CA370] bg-[#DFF2E7] px-4 py-2 text-[#113E2B] lg:px-7 lg:py-2.5">
+        {/* Row 1: LIVE Left · Centered Monitor Title · Single 1-Click Control Menu Right */}
+        <div className="mx-auto grid max-w-[1680px] grid-cols-[auto_1fr_auto] items-center gap-3">
+          <div className="flex items-center justify-self-start">
+            <span className="inline-flex items-center gap-1.5 rounded-md border border-[#B5DEC8] bg-white px-2.5 py-1 text-[11px] font-bold tracking-wider text-[#113E2B] whitespace-nowrap">
+              <span className="h-2 w-2 rounded-full bg-[#DC2626]" />
+              LIVE
+            </span>
           </div>
 
-          {/* Right: Controls + Real-Time WIB Clock */}
-          <div className="flex shrink-0 items-center gap-2.5 lg:gap-3.5">
-            <div ref={speedPopoverRef} className="relative flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={toggleSound}
-                title={
-                  soundEnabled
-                    ? 'Matikan suara panggilan antrean'
-                    : 'Aktifkan chime & suara panggilan antrean'
-                }
-                className={`inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-bold transition-colors whitespace-nowrap shrink-0 ${
-                  soundEnabled
-                    ? 'bg-[#2B825B] text-white hover:bg-[#236D4B]'
-                    : 'border border-[#2B825B]/35 bg-white text-[#145339] hover:bg-[#EDF8F2]'
-                }`}
-              >
-                {soundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
-                <span>{soundEnabled ? 'Suara Aktif' : 'Aktifkan Suara'}</span>
-              </button>
+          <h1 className="truncate text-center text-base leading-tight font-extrabold tracking-tight text-[#0F3D29] sm:text-2xl lg:text-[28px]">
+            Monitor Antrean Khitan Massal 2026
+          </h1>
 
-              <button
-                type="button"
-                onClick={() => setSpeedMenuOpen((v) => !v)}
-                aria-expanded={speedMenuOpen}
-                aria-label="Atur Kecepatan Suara"
-                title="Atur kecepatan suara panggilan & tes suara"
-                className={`inline-flex h-9 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-bold transition-colors whitespace-nowrap shrink-0 ${
-                  speedMenuOpen
-                    ? 'border-[#2B825B] bg-[#2B825B] text-white'
-                    : 'border-[#B5DEC8] bg-white text-[#145339] hover:bg-[#EDF8F2]'
+          {/* Single Compact Menu Button */}
+          <div ref={controlsMenuRef} className="relative justify-self-end">
+            <button
+              type="button"
+              onClick={() => setControlsMenuOpen((v) => !v)}
+              aria-expanded={controlsMenuOpen}
+              aria-label="Pengaturan Monitor TV"
+              title="Pengaturan suara, kecepatan, dan layar penuh"
+              className={`inline-flex h-9 items-center gap-2 rounded-lg border px-3 text-xs font-bold transition-colors whitespace-nowrap ${
+                controlsMenuOpen
+                  ? 'border-[#2B825B] bg-[#2B825B] text-white'
+                  : 'border-[#B5DEC8] bg-white text-[#145339] hover:bg-[#EDF8F2]'
+              }`}
+            >
+              <span
+                className={`h-2 w-2 rounded-full ${
+                  soundEnabled ? 'bg-[#16A34A]' : 'bg-[#D97706]'
                 }`}
-              >
-                <SlidersHorizontal className="h-3.5 w-3.5" />
-                <span className="font-mono tabular-nums">{speechRate.toFixed(2)}x</span>
-              </button>
+              />
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Pengaturan</span>
+            </button>
 
-              {speedMenuOpen && (
-                <div className="absolute top-11 right-0 z-40 w-76 rounded-2xl border border-[#CBE3D4] bg-white p-4 text-left text-[#113324] shadow-xl">
-                  <div className="flex items-center justify-between gap-2 border-b border-[#E6F2EB] pb-2.5">
-                    <p className="text-xs font-extrabold text-[#113E2B]">
-                      Kecepatan Suara Panggilan
-                    </p>
+            {controlsMenuOpen && (
+              <div className="absolute top-11 right-0 z-40 w-72 rounded-2xl border border-[#CBE3D4] bg-white p-3.5 text-left text-[#113324] shadow-xl sm:w-80">
+                {/* 1. Sound Toggle */}
+                <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#E6F2EB]">
+                  <div className="flex items-center gap-2">
+                    {soundEnabled ? (
+                      <Volume2 className="h-4 w-4 text-[#2B825B]" />
+                    ) : (
+                      <VolumeX className="h-4 w-4 text-[#B48200]" />
+                    )}
+                    <span className="text-xs font-extrabold text-[#113E2B]">
+                      Suara Panggilan TV
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={toggleSound}
+                    className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-colors whitespace-nowrap ${
+                      soundEnabled
+                        ? 'bg-[#2B825B] text-white hover:bg-[#236D4B]'
+                        : 'border border-[#B5DEC8] bg-[#EDF8F2] text-[#145339] hover:bg-[#DFF2E7]'
+                    }`}
+                  >
+                    {soundEnabled ? 'Aktif' : 'Aktifkan'}
+                  </button>
+                </div>
+
+                {/* 2. Speech Speed & Test Voice */}
+                <div className="py-3 border-b border-[#E6F2EB] space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-[#35634E]">
+                      Tempo ({speechRate.toFixed(2)}x)
+                    </span>
                     <button
                       type="button"
                       onClick={handleTestVoice}
@@ -391,125 +399,100 @@ export function LiveMonitorPage() {
                     </button>
                   </div>
 
-                  <div className="mt-3 space-y-3">
-                    <div>
-                      <div className="flex items-center justify-between text-[11px] font-bold text-[#35634E]">
-                        <span>Tempo Bicara</span>
-                        <span className="font-mono text-[#145339] tabular-nums">
-                          {speechRate.toFixed(2)}x
-                        </span>
-                      </div>
-                      <input
-                        type="range"
-                        min={MIN_SPEECH_RATE}
-                        max={MAX_SPEECH_RATE}
-                        step={0.02}
-                        value={speechRate}
-                        onChange={(e) => handleChangeSpeechRate(parseFloat(e.target.value))}
-                        aria-label="Geser kecepatan suara"
-                        className="mt-2 h-2 w-full cursor-pointer accent-[#2B825B]"
-                      />
-                      <div className="mt-1 flex justify-between text-[10px] font-medium text-[#5A826F]">
-                        <span>Lebih Pelan</span>
-                        <span>Normal (1.0x)</span>
-                      </div>
-                    </div>
+                  <input
+                    type="range"
+                    min={MIN_SPEECH_RATE}
+                    max={MAX_SPEECH_RATE}
+                    step={0.02}
+                    value={speechRate}
+                    onChange={(e) => handleChangeSpeechRate(parseFloat(e.target.value))}
+                    aria-label="Geser kecepatan suara"
+                    className="h-2 w-full cursor-pointer accent-[#2B825B]"
+                  />
 
-                    <div className="grid grid-cols-3 gap-1.5 rounded-lg bg-[#EEF7F2] p-1">
-                      {(
-                        [
-                          { label: 'Pelan', rate: 0.68 },
-                          { label: 'Sedang', rate: 0.78 },
-                          { label: 'Normal', rate: 0.92 },
-                        ] as const
-                      ).map((preset) => {
-                        const active = Math.abs(speechRate - preset.rate) < 0.02;
-                        return (
-                          <button
-                            key={preset.label}
-                            type="button"
-                            onClick={() => handleChangeSpeechRate(preset.rate)}
-                            className={`rounded-md px-2 py-1.5 text-[11px] font-bold transition-colors ${
-                              active
-                                ? 'bg-[#2B825B] text-white'
-                                : 'text-[#2A5E46] hover:text-[#113E2B]'
-                            }`}
-                          >
-                            {preset.label}
-                          </button>
-                        );
-                      })}
-                    </div>
+                  <div className="grid grid-cols-3 gap-1.5 rounded-lg bg-[#EEF7F2] p-1">
+                    {(
+                      [
+                        { label: 'Pelan', rate: 0.68 },
+                        { label: 'Sedang', rate: 0.78 },
+                        { label: 'Normal', rate: 0.92 },
+                      ] as const
+                    ).map((preset) => {
+                      const active = Math.abs(speechRate - preset.rate) < 0.02;
+                      return (
+                        <button
+                          key={preset.label}
+                          type="button"
+                          onClick={() => handleChangeSpeechRate(preset.rate)}
+                          className={`rounded-md px-2 py-1 text-[11px] font-bold transition-colors ${
+                            active
+                              ? 'bg-[#2B825B] text-white'
+                              : 'text-[#2A5E46] hover:text-[#113E2B]'
+                          }`}
+                        >
+                          {preset.label}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
-              )}
 
-              <PWAInstallButton compact />
+                {/* 3. Fullscreen & Install PWA */}
+                <div className="pt-3 flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setControlsMenuOpen(false);
+                      toggleFullscreen();
+                    }}
+                    className={`flex flex-1 h-9 items-center justify-center gap-1.5 rounded-lg border px-2.5 text-xs font-bold transition-colors whitespace-nowrap ${
+                      isFullscreen
+                        ? 'border-[#2B825B] bg-[#2B825B] text-white'
+                        : 'border-[#B5DEC8] bg-[#F2F9F5] text-[#145339] hover:bg-[#E1F3EE]'
+                    }`}
+                  >
+                    {isFullscreen ? (
+                      <Minimize2 className="h-3.5 w-3.5" />
+                    ) : (
+                      <Maximize2 className="h-3.5 w-3.5" />
+                    )}
+                    <span>{isFullscreen ? 'Keluar Penuh' : 'Layar Penuh'}</span>
+                  </button>
 
-              <button
-                type="button"
-                onClick={toggleFullscreen}
-                title={
-                  isFullscreen ? 'Keluar dari Layar Penuh (Esc)' : 'Tampilkan Layar Penuh (Fullscreen)'
-                }
-                className={`inline-flex h-9 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-bold transition-colors whitespace-nowrap shrink-0 ${
-                  isFullscreen
-                    ? 'border-[#2B825B] bg-[#2B825B] text-white hover:bg-[#236D4B]'
-                    : 'border-[#B5DEC8] bg-white text-[#145339] hover:bg-[#EDF8F2]'
-                }`}
-              >
-                {isFullscreen ? (
-                  <Minimize2 className="h-4 w-4" />
-                ) : (
-                  <Maximize2 className="h-4 w-4" />
-                )}
-                <span className="hidden xl:inline">
-                  {isFullscreen ? 'Keluar Penuh' : 'Layar Penuh'}
-                </span>
-              </button>
-            </div>
-
-            <div className="border-l border-[#B5DEC8] pl-3 text-right">
-              <p className="font-mono text-lg leading-none font-bold text-[#0F3D29] tabular-nums sm:text-xl lg:text-2xl">
-                {clock.time}{' '}
-                <span className="text-xs font-bold text-[#2B825B] lg:text-sm">WIB</span>
-              </p>
-              <p className="mt-0.5 hidden text-[11px] font-medium text-[#2A5E46] sm:block">
-                {clock.date}
-              </p>
-            </div>
+                  <PWAInstallButton compact />
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
-        {/* All 7 Official Logos Aligned Horizontally in One Clean Row */}
-        <div className="mx-auto mt-2.5 flex max-w-[1680px] items-center justify-center border-t border-[#BCE2CD] pt-2">
-          <AllLogosStrip surface="light" size="sm" />
+        {/* Row 2: Running Marquee Text of Institutions */}
+        <div className="mx-auto mt-2 max-w-[1680px] overflow-hidden rounded-lg border border-[#B5DEC8] bg-[#EDF8F2] py-1">
+          <div className="monitor-marquee-track text-xs font-semibold text-[#145339] sm:text-sm">
+            <span className="shrink-0 pr-12">{marqueeText}</span>
+            <span className="shrink-0 pr-12" aria-hidden="true">
+              {marqueeText}
+            </span>
+          </div>
+        </div>
+
+        {/* Row 3: WIB Clock Directly Under Running Text + Official Logos */}
+        <div className="mx-auto mt-2 flex max-w-[1680px] flex-wrap items-center justify-center gap-x-5 gap-y-1.5">
+          <div className="flex items-baseline gap-2">
+            <span className="font-mono text-base font-extrabold text-[#0F3D29] tabular-nums sm:text-lg lg:text-xl">
+              {clock.time} WIB
+            </span>
+            <span className="text-xs font-semibold text-[#2A5E46] sm:text-sm">
+              · {clock.date}
+            </span>
+          </div>
+          <div className="hidden h-4 w-px bg-[#B5DEC8] sm:block" aria-hidden="true" />
+          <AllLogosStrip surface="light" size="xs" />
         </div>
       </header>
 
       {/* Main Single-Screen TV Content Area (Fresh Hijau Muda Al-Andalus) */}
       <main className="mx-auto flex w-full max-w-[1680px] flex-1 flex-col gap-3 px-4 py-3 lg:min-h-0 lg:gap-4 lg:px-7 lg:py-4">
-        {/* Quiet One-Click Sound Activation Prompt */}
-        {!soundEnabled && (
-          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-[#CBE3D4] bg-white px-4 py-2 text-xs text-[#1E4735] sm:text-sm">
-            <div className="flex items-center gap-2 font-medium">
-              <VolumeX className="h-4 w-4 shrink-0 text-[#B48200]" />
-              <span>
-                Speaker panggilan TV belum aktif. Klik tombol di kanan agar panggilan ruang tindakan
-                otomatis bersuara.
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={toggleSound}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#2B825B] px-3 py-1.5 text-xs font-bold text-white transition-colors hover:bg-[#236D4B] whitespace-nowrap shrink-0"
-            >
-              <Volume2 className="h-3.5 w-3.5 text-[#FDE68A]" />
-              Aktifkan Suara Sekarang
-            </button>
-          </div>
-        )}
-
         {/* Prominent Visual Callout Banner when a New Queue Number is Automatically Called */}
         {spotlightCallout && (
           <div
@@ -576,7 +559,7 @@ export function LiveMonitorPage() {
             <section className="flex flex-col justify-between rounded-2xl border border-[#CBE3D4] bg-white p-4 lg:p-5 xl:col-span-3">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-sm font-bold text-[#1A4D37] lg:text-base xl:text-lg">
-                  Total Peserta Terdaftar
+                  Total Peserta
                 </h2>
                 <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E4F4EB] text-[#247A53]">
                   <Users className="h-5 w-5" />
@@ -586,12 +569,9 @@ export function LiveMonitorPage() {
                 <p className="font-mono text-5xl leading-none font-extrabold tracking-tight text-[#145339] tabular-nums lg:text-6xl xl:text-7xl">
                   {total}
                 </p>
-                <p className="mt-2 text-xs font-medium text-[#4A705E] lg:text-sm">
-                  Peserta terdata (Online &amp; Offline)
-                </p>
               </div>
               <div className="border-t border-[#E6F2EB] pt-2.5 text-xs font-medium text-[#3B6150] lg:text-sm">
-                Belum registrasi ulang:{' '}
+                Belum hadir:{' '}
                 <span className="font-mono font-bold text-[#145339] tabular-nums">
                   {Math.max(0, total - hadir)}
                 </span>{' '}
@@ -713,7 +693,7 @@ export function LiveMonitorPage() {
             <section className="flex flex-col justify-between rounded-2xl border border-[#CBE3D4] bg-white p-4 lg:p-5 xl:col-span-3">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-sm font-bold text-[#1A4D37] lg:text-base xl:text-lg">
-                  Sudah Ditangani (Selesai)
+                  Sudah Selesai
                 </h2>
                 <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E4F4EB] text-[#247A53]">
                   <CheckCircle2 className="h-5 w-5" />
@@ -729,14 +709,11 @@ export function LiveMonitorPage() {
                     / {hadir} hadir
                   </span>
                 </div>
-                <p className="mt-2 text-xs font-medium text-[#4A705E] lg:text-sm">
-                  Peserta telah selesai tindakan khitan
-                </p>
               </div>
 
               <div>
                 <div className="mb-1.5 flex items-center justify-between text-xs font-bold lg:text-sm">
-                  <span className="text-[#3B6150]">Progres Penyelesaian</span>
+                  <span className="text-[#3B6150]">Progres</span>
                   <span className="font-mono text-[#145339] tabular-nums">{progressPct}%</span>
                 </div>
                 <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#E4F4EB]">
@@ -759,10 +736,11 @@ export function LiveMonitorPage() {
                 Antrean Berikutnya — Mohon Bersiap
               </h2>
             </div>
-            <span className="text-[11px] font-medium text-[#35634E] sm:text-xs">
-              {isSupabaseEnabled ? 'Pembaruan Real-time Aktif' : 'Auto-refresh tiap 12 detik'}
-              {lastUpdated ? ` · Sinkron terakhir ${lastUpdated} WIB` : ''}
-            </span>
+            {lastUpdated && (
+              <span className="font-mono text-[11px] font-medium text-[#35634E] tabular-nums sm:text-xs">
+                Sinkron {lastUpdated} WIB
+              </span>
+            )}
           </div>
 
           <div className="p-3.5 lg:p-4">
@@ -775,10 +753,7 @@ export function LiveMonitorPage() {
             ) : antreanBerikutnya.length === 0 ? (
               <div className="py-4 text-center">
                 <p className="text-sm font-semibold text-[#2E5D47] lg:text-base">
-                  Tidak ada antrean menunggu saat ini.
-                </p>
-                <p className="mt-0.5 text-xs text-[#5A826F]">
-                  Peserta yang baru melakukan registrasi ulang akan langsung tampil di sini.
+                  Belum ada antrean menunggu.
                 </p>
               </div>
             ) : (

@@ -365,13 +365,13 @@ export function MedicalControlTab({
             <div className="flex flex-wrap items-center gap-2.5">
               <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#004D40] px-2.5 py-1 text-xs font-extrabold text-white">
                 <Stethoscope className="h-3.5 w-3.5 text-[#F2C200]" />
-                Kapasitas {actionRoomsCapacity} Ruang Tindakan
+                Ruang Tindakan
               </span>
 
               {/* Quick +/- Room Capacity Stepper (1 - 20) */}
               <div
                 className="inline-flex items-center rounded-xl border border-[#CBE5DD] bg-[#F4FAF7] p-0.5"
-                title="Atur jumlah anak/ruang yang ditangani bersamaan (1–20)"
+                title="Atur jumlah ruang tindakan (1–20)"
               >
                 <button
                   type="button"
@@ -382,8 +382,8 @@ export function MedicalControlTab({
                 >
                   <Minus className="h-3.5 w-3.5" />
                 </button>
-                <span className="min-w-[66px] px-2 text-center font-mono text-xs font-extrabold text-[#004D40] tabular-nums">
-                  {actionRoomsCapacity} Ruang
+                <span className="min-w-[44px] px-2 text-center font-mono text-xs font-extrabold text-[#004D40] tabular-nums">
+                  {actionRoomsCapacity}
                 </span>
                 <button
                   type="button"
@@ -403,7 +403,7 @@ export function MedicalControlTab({
                     : 'text-[#004D40]'
                 }`}
               >
-                {activeParticipants.length} / {actionRoomsCapacity} Terisi
+                {activeParticipants.length}/{actionRoomsCapacity} Terisi
                 {waitingParticipants.length > 0
                   ? ` · ${waitingParticipants.length} Menunggu`
                   : ''}
@@ -467,7 +467,7 @@ export function MedicalControlTab({
                   ) : (
                     <Play className="h-4 w-4" />
                   )}
-                  Panggil Berikutnya (+1)
+                  Panggil +1
                 </button>
 
                 {freeRoomsCount > 1 && waitingParticipants.length > 1 && (
@@ -478,7 +478,7 @@ export function MedicalControlTab({
                     className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#004D40] px-3.5 py-2 text-xs font-bold text-white transition-colors hover:bg-[#00382F] disabled:opacity-60 whitespace-nowrap"
                   >
                     <Volume2 className="h-4 w-4 text-[#F2C200]" />
-                    Isi {Math.min(freeRoomsCount, waitingParticipants.length)} Ruang Kosong
+                    Isi Semua ({Math.min(freeRoomsCount, waitingParticipants.length)})
                   </button>
                 )}
               </>
@@ -571,11 +571,6 @@ export function MedicalControlTab({
             {presentParticipants.length === 0
               ? 'Belum ada peserta yang check-in'
               : 'Tidak ada peserta pada filter ini'}
-          </p>
-          <p className="mt-1 text-sm text-slate-500">
-            {presentParticipants.length === 0
-              ? 'Peserta yang telah melakukan registrasi ulang Hari H akan muncul otomatis di sini berdasarkan nomor urut.'
-              : 'Coba pilih filter status tindakan lain atau hapus pencarian.'}
           </p>
         </div>
       ) : (

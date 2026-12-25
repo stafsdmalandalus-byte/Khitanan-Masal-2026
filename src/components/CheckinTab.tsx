@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   ClipboardCheck,
   Loader2,
+  Printer,
   QrCode,
   Search,
   User,
@@ -28,6 +29,7 @@ import {
   resolveParticipantSession,
 } from '../utils/helpers';
 import { ConfirmModal } from './ConfirmModal';
+import { ConsentPrintModal } from './ConsentPrintModal';
 import { useToast } from './ToastProvider';
 
 interface CheckinTabProps {
@@ -84,6 +86,7 @@ export function CheckinTab({
   const [checkingIn, setCheckingIn] = useState(false);
   const [confirmCheckinOpen, setConfirmCheckinOpen] = useState(false);
   const [queueModal, setQueueModal] = useState<QueueModalState | null>(null);
+  const [printParticipant, setPrintParticipant] = useState<Participant | null>(null);
 
   const selectedParticipant = useMemo(
     () => (selectedId ? participants.find((p) => p.id === selectedId) ?? null : null),
@@ -469,10 +472,7 @@ export function CheckinTab({
           selectedParticipant ? 'hidden lg:block' : ''
         }`}
       >
-        <h2 className="text-base font-bold text-slate-900">Identifikasi Peserta Hari H</h2>
-        <p className="mt-1 text-xs text-slate-500">
-          Scan QR pada Kartu Kedatangan Digital atau cari manual minimal 3 huruf.
-        </p>
+        <h2 className="text-base font-bold text-slate-900">Identifikasi Peserta</h2>
 
         {/* 2-Mode Switcher */}
         <div className="mt-4 grid grid-cols-2 gap-1.5 rounded-xl bg-slate-100 p-1">
@@ -519,13 +519,7 @@ export function CheckinTab({
                   <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-50 text-[#0F5132]">
                     <Camera className="h-7 w-7" />
                   </div>
-                  <p className="mt-3 text-sm font-bold text-slate-800">
-                    Kamera Scanner Belum Aktif
-                  </p>
-                  <p className="mt-1 max-w-xs text-xs leading-relaxed text-slate-500">
-                    Tekan tombol di bawah untuk mengaktifkan kamera HP atau webcam laptop dan
-                    arahkan QR Code kartu peserta ke depan kamera.
-                  </p>
+                  <p className="mt-3 text-sm font-bold text-slate-800">Kamera belum aktif</p>
                 </div>
               )}
             </div>
@@ -692,26 +686,19 @@ export function CheckinTab({
       >
         {!selectedParticipant ? (
           <div className="flex h-full min-h-[320px] flex-col items-center justify-center text-center">
-            <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-slate-100 text-slate-400">
-              <User className="h-8 w-8" />
+            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-400">
+              <User className="h-7 w-7" />
             </div>
-            <h3 className="mt-4 text-base font-bold text-slate-800">
-              Belum Ada Peserta Dipilih
+            <h3 className="mt-3 text-sm font-bold text-slate-700">
+              Scan QR atau pilih nama peserta
             </h3>
-            <p className="mt-1.5 max-w-sm text-sm leading-relaxed text-slate-500">
-              Scan QR Code peserta atau cari nama anak di sebelah kiri untuk menampilkan data
-              verifikasi dan catatan medis sebelum pemberian Nomor Urut.
-            </p>
           </div>
         ) : (
           <div className="space-y-3.5 sm:space-y-5">
             {/* Header Row */}
             <div className="flex flex-wrap items-start justify-between gap-2.5 border-b border-slate-100 pb-3 sm:gap-3 sm:pb-4">
               <div className="min-w-0">
-                <p className="text-[11px] font-semibold text-slate-500 sm:text-xs">
-                  Verifikasi Data Peserta
-                </p>
-                <h3 className="mt-0.5 text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">
+                <h3 className="text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">
                   {selectedParticipant.namaAnak}
                 </h3>
                 <p className="mt-0.5 text-xs text-slate-500 sm:mt-1">
@@ -719,17 +706,28 @@ export function CheckinTab({
                     {selectedParticipant.id}
                   </span>
                   <span aria-hidden="true"> · </span>
-                  <span>Pendaftaran {selectedParticipant.sumber}</span>
+                  <span>{selectedParticipant.sumber}</span>
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={resetForNextParticipant}
-                className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-100"
-              >
-                <ArrowLeft className="h-3.5 w-3.5" />
-                Scan / Cari Lagi
-              </button>
+              <div className="flex shrink-0 items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setPrintParticipant(selectedParticipant)}
+                  title="Cetak Form Persetujuan RS Nur Hidayah"
+                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#CBE5DD] bg-[#F2F9F5] px-3 py-1.5 text-xs font-bold text-[#004D40] transition-colors hover:bg-[#E1F3EE]"
+                >
+                  <Printer className="h-3.5 w-3.5" />
+                  Cetak Form
+                </button>
+                <button
+                  type="button"
+                  onClick={resetForNextParticipant}
+                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-100"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                  Scan Lagi
+                </button>
+              </div>
             </div>
 
             {/* MANDATORY RED MEDICAL WARNING BANNER */}
@@ -970,17 +968,36 @@ export function CheckinTab({
                 </div>
               )}
 
-              <button
-                type="button"
-                onClick={resetForNextParticipant}
-                className="mt-6 flex min-h-[48px] w-full items-center justify-center rounded-xl bg-[#0F5132] px-5 py-3 text-sm font-bold text-white transition-colors hover:bg-[#064E3B]"
-              >
-                Selesai &amp; Lanjut Peserta Berikutnya
-              </button>
+              <div className="mt-6 space-y-2.5">
+                <button
+                  type="button"
+                  onClick={() => setPrintParticipant(queueModal.participant)}
+                  className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-[#004D40]/25 bg-[#F2F9F5] px-4 py-2.5 text-xs font-bold text-[#004D40] transition-colors hover:bg-[#E1F3EE]"
+                >
+                  <Printer className="h-4 w-4" />
+                  Cetak Form Persetujuan RS Nur Hidayah
+                </button>
+
+                <button
+                  type="button"
+                  onClick={resetForNextParticipant}
+                  className="flex min-h-[48px] w-full items-center justify-center rounded-xl bg-[#0F5132] px-5 py-3 text-sm font-bold text-white transition-colors hover:bg-[#064E3B]"
+                >
+                  Selesai &amp; Lanjut Peserta Berikutnya
+                </button>
+              </div>
             </div>
           </div>
         </div>
       )}
+
+      <ConsentPrintModal
+        open={Boolean(printParticipant)}
+        participants={participants}
+        sessionConfig={sessionConfig}
+        focusParticipant={printParticipant}
+        onClose={() => setPrintParticipant(null)}
+      />
     </div>
   );
 }

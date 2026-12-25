@@ -89,3 +89,77 @@
 #qr-reader-container__header_message {
   display: none !important;
 }
+
+/* Smooth horizontal ticker for Live Monitor TV organizing institutions */
+@keyframes monitor-marquee {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.monitor-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: monitor-marquee 38s linear infinite;
+}
+
+.monitor-marquee-track:hover {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .monitor-marquee-track {
+    animation: none;
+  }
+}
+
+@media print {
+  @page {
+    size: landscape;
+    margin: 5mm;
+  }
+
+  body.printing-consent-modal {
+    background: #ffffff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  body.printing-consent-modal #root {
+    display: none !important;
+  }
+
+  body.printing-consent-modal .consent-print-root {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  body.printing-consent-modal .consent-print-toolbar {
+    display: none !important;
+  }
+
+  body.printing-consent-modal .consent-sheet-page {
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    break-after: page;
+    page-break-after: always;
+  }
+
+  body.printing-consent-modal .consent-sheet-page:last-child {
+    break-after: auto;
+    page-break-after: auto;
+  }
+}
