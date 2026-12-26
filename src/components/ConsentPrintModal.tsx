@@ -228,7 +228,13 @@ function ConsentSingleForm({
             <td className="border border-black px-[3px] py-[3px] text-center align-top">
               <div className="flex min-h-[44px] flex-col justify-between overflow-hidden">
                 <span>Yang Menyatakan</span>
-                <span className="whitespace-nowrap">(dr.......................)</span>
+                {pemberiInformasi.trim() ? (
+                  <span className="font-bold leading-[1.15] break-words">
+                    ({pemberiInformasi.trim()})
+                  </span>
+                ) : (
+                  <span className="whitespace-nowrap">(dr.......................)</span>
+                )}
               </div>
             </td>
           </tr>
@@ -247,7 +253,13 @@ function ConsentSingleForm({
               <div className="flex min-h-[92px] flex-col justify-between overflow-hidden">
                 <div className="flex flex-col justify-between">
                   <span>Yang Menyatakan</span>
-                  <span className="mt-[26px] whitespace-nowrap">(.........................)</span>
+                  {penerimaInformasi.trim() ? (
+                    <span className="mt-[22px] font-bold leading-[1.15] break-words">
+                      ({penerimaInformasi.trim()})
+                    </span>
+                  ) : (
+                    <span className="mt-[26px] whitespace-nowrap">(.........................)</span>
+                  )}
                 </div>
                 <div className="mt-[6px] flex flex-col justify-between">
                   <span>Saksi Pihak Pasien</span>
