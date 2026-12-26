@@ -141,7 +141,7 @@
   }
 
   .queue-card-cell {
-    height: 204px;
+    height: 250px;
   }
 }
 
@@ -210,8 +210,6 @@
     border: none !important;
     box-shadow: none !important;
     border-radius: 0 !important;
-    break-inside: avoid !important;
-    page-break-inside: avoid !important;
     break-after: page;
     page-break-after: always;
   }
@@ -241,13 +239,14 @@
     box-sizing: border-box !important;
   }
 
-  body.printing-queue-cards-modal .queue-card-grid {
+  body.printing-queue-cards-modal .queue-card-table {
     width: 100% !important;
-    box-sizing: border-box !important;
+    table-layout: fixed !important;
+    border-collapse: collapse !important;
   }
 
   body.printing-queue-cards-modal .queue-card-cell {
-    height: 52mm !important;
+    height: 66mm !important;
     box-sizing: border-box !important;
   }
 }

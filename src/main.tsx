@@ -19,4 +19,15 @@ registerSW({
   },
 });
 
+if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+  const hadController = Boolean(navigator.serviceWorker.controller);
+  let reloadingForSwUpdate = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (hadController && !reloadingForSwUpdate) {
+      reloadingForSwUpdate = true;
+      window.location.reload();
+    }
+  });
+}
+
 createRoot(document.getElementById('root')!).render(<App />);

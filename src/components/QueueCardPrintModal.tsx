@@ -12,7 +12,7 @@ interface QueueCardPrintModalProps {
 
 type LogoMode = 'single' | 'all';
 
-const CARDS_PER_SHEET = 15; // 3 columns x 5 rows on A4 Portrait
+const CARDS_PER_SHEET = 12; // 3 columns x 4 rows on A4 Portrait
 const DEFAULT_START = 1;
 const DEFAULT_END = 120;
 
@@ -77,16 +77,166 @@ export function QueueCardPrintModal({ open, onClose }: QueueCardPrintModalProps)
   }, [startNum, endNum]);
 
   const sheets = useMemo(() => {
-    const pages: (number | null)[][] = [];
+    const pages: (number | null)[][][] = [];
     for (let i = 0; i < safeRange.numbers.length; i += CARDS_PER_SHEET) {
       const slice: (number | null)[] = safeRange.numbers.slice(i, i + CARDS_PER_SHEET);
       while (slice.length < CARDS_PER_SHEET) {
         slice.push(null);
       }
-      pages.push(slice);
+      const rows: (number | null)[][] = [];
+      for (let r = 0; r < slice.length; r += 3) {
+        rows.push(slice.slice(r, r + 3));
+      }
+      pages.push(rows);
     }
     return pages;
   }, [safeRange.numbers]);
+
+  const handlePrint = () => {
+    if (sheets.length === 0 || !logosReady) return;
+
+    try {
+      const origin = window.location.origin;
+      const singleSrc = compactSingleLogo.startsWith('data:')
+        ? compactSingleLogo
+        : `${origin}${LOGO_AL_ANDALUS}`;
+
+      const escapeHtml = (value: string) =>
+        value
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+
+      const buildCardHtml = (num: number | null) => {
+        if (num === null) {
+          return '<td class="card-td"></td>';
+        }
+
+        let logoHtml = '';
+        if (logoMode === 'single') {
+          logoHtml = `<img class="single-logo" src="${escapeHtml(singleSrc)}" alt="Al-Andalus" />`;
+        } else if (sevenStripUrl) {
+          logoHtml = `<img class="strip-logo" src="${escapeHtml(sevenStripUrl)}" alt="7 Logo" />`;
+        } else {
+          const items = ALL_LOGO_VARIANTS.map((variant) => {
+            const meta = LOGO_REGISTRY[variant];
+            const rawSrc = compactMap[variant] || meta.src;
+            const resolvedSrc = rawSrc.startsWith('data:') ? rawSrc : `${origin}${rawSrc}`;
+            const cls = meta.needsDarkBg ? 'mini-box dark' : 'mini-box';
+            return `<span class="${cls}"><img src="${escapeHtml(resolvedSrc)}" alt="${escapeHtml(meta.alt)}" /></span>`;
+          }).join('');
+          logoHtml = `<div class="mini-strip">${items}</div>`;
+        }
+
+        return `
+          <td class="card-td">
+            <div class="card-wrap">
+              <div class="top-bar"><span class="bar-g"></span><span class="bar-y"></span></div>
+              <div class="card-body">
+                <div class="brand-block">
+                  ${logoHtml}
+                  <div class="event-title">KHITAN MASSAL 2026</div>
+                </div>
+                <div class="num-block">
+                  <div class="num-label">NOMOR ANTREAN</div>
+                  <div class="num-val">${escapeHtml(formatQueueNumber(num))}</div>
+                </div>
+                <div class="bottom-bar"></div>
+              </div>
+            </div>
+          </td>
+        `;
+      };
+
+      const pagesHtml = sheets
+        .map((rows) => {
+          const rowsHtml = rows
+            .map((rowNums) => `<tr>${rowNums.map((num) => buildCardHtml(num)).join('')}</tr>`)
+            .join('');
+          return `<div class="sheet"><table><tbody>${rowsHtml}</tbody></table></div>`;
+        })
+        .join('');
+
+      const htmlDoc = `<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<title>Kartu Nomor Antrean Khitan Massal 2026</title>
+<style>
+  @page { size: A4 portrait; margin: 7mm; }
+  * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+  html, body { margin: 0; padding: 0; background: #ffffff; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #004D40; }
+  .sheet { width: 100%; break-after: page; page-break-after: always; }
+  .sheet:last-child { break-after: auto; page-break-after: auto; }
+  table { width: 100%; table-layout: fixed; border-collapse: collapse; background: #ffffff; }
+  .card-td { width: 33.3333%; height: 66mm; border: 1px dashed #94a3b8; padding: 0; vertical-align: top; }
+  .card-wrap { display: flex; flex-direction: column; width: 100%; height: 66mm; }
+  .top-bar { display: flex; width: 100%; height: 4px; flex-shrink: 0; }
+  .bar-g { width: 75%; height: 100%; background: #004D40; }
+  .bar-y { width: 25%; height: 100%; background: #F2C200; }
+  .card-body { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 10px 6px 11px; text-align: center; }
+  .brand-block { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 100%; }
+  .single-logo { height: 42px; width: 42px; object-fit: contain; display: block; }
+  .strip-logo { width: 100%; max-width: 60mm; height: auto; max-height: 27px; object-fit: contain; display: block; }
+  .mini-strip { display: flex; align-items: center; justify-content: center; gap: 2.5px; width: 100%; }
+  .mini-box { display: inline-flex; align-items: center; justify-content: center; height: 24px; padding: 0 1.5px; border-radius: 4px; background: #ffffff; }
+  .mini-box.dark { background: #004D40; padding: 0 3px; }
+  .mini-box img { height: 20px; width: auto; max-width: 26px; object-fit: contain; display: block; }
+  .event-title { font-size: 11px; line-height: 1.15; font-weight: 800; letter-spacing: 0.07em; color: #004D40; text-transform: uppercase; }
+  .num-block { display: flex; flex-direction: column; align-items: center; justify-content: center; margin: auto 0; }
+  .num-label { font-size: 9px; font-weight: 700; letter-spacing: 0.18em; color: #64748b; text-transform: uppercase; }
+  .num-val { margin-top: 3px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 56px; line-height: 1; font-weight: 800; letter-spacing: -0.02em; color: #004D40; font-variant-numeric: tabular-nums; }
+  .bottom-bar { width: 52px; height: 2.5px; border-radius: 999px; background: #F2C200; flex-shrink: 0; }
+</style>
+</head>
+<body>${pagesHtml}</body>
+</html>`;
+
+      const existingFrame = document.getElementById('queue-card-print-frame');
+      if (existingFrame) existingFrame.remove();
+
+      const iframe = document.createElement('iframe');
+      iframe.id = 'queue-card-print-frame';
+      iframe.style.position = 'fixed';
+      iframe.style.left = '-9999px';
+      iframe.style.top = '0';
+      iframe.style.width = '794px';
+      iframe.style.height = '1px';
+      iframe.style.border = '0';
+      iframe.style.pointerEvents = 'none';
+      document.body.appendChild(iframe);
+
+      let printed = false;
+      const triggerFramePrint = () => {
+        if (printed) return;
+        printed = true;
+        try {
+          const win = iframe.contentWindow;
+          if (!win) {
+            iframe.remove();
+            window.print();
+            return;
+          }
+          win.focus();
+          win.print();
+          window.setTimeout(() => {
+            iframe.remove();
+          }, 60_000);
+        } catch {
+          iframe.remove();
+          window.print();
+        }
+      };
+
+      iframe.onload = () => {
+        window.setTimeout(triggerFramePrint, 60);
+      };
+      iframe.srcdoc = htmlDoc;
+    } catch {
+      window.print();
+    }
+  };
 
   if (!open || typeof document === 'undefined') {
     return null;
@@ -94,7 +244,7 @@ export function QueueCardPrintModal({ open, onClose }: QueueCardPrintModalProps)
 
   return createPortal(
     <div
-      className="queue-print-root fixed inset-0 z-50 flex flex-col bg-slate-900/70 backdrop-blur-[2px]"
+      className="queue-print-root fixed inset-0 z-50 flex flex-col bg-slate-900/75"
       role="dialog"
       aria-modal="true"
       aria-labelledby="queue-print-title"
@@ -107,14 +257,14 @@ export function QueueCardPrintModal({ open, onClose }: QueueCardPrintModalProps)
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3">
           <div>
             <h2 id="queue-print-title" className="text-sm font-extrabold text-[#004D40] sm:text-base">
-              Cetak Kartu Nomor Antrean (A4 · 15 Kartu/Lembar)
+              Cetak Kartu Nomor Antrean (A4 · 12 Kartu/Lembar)
             </h2>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={() => window.print()}
+              onClick={handlePrint}
               disabled={sheets.length === 0 || !logosReady}
               className="inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-[#004D40] px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-[#00382F] disabled:opacity-50 whitespace-nowrap"
             >
@@ -215,7 +365,7 @@ export function QueueCardPrintModal({ open, onClose }: QueueCardPrintModalProps)
           </div>
 
           <span className="ml-auto font-mono text-[11px] font-semibold text-slate-500 tabular-nums">
-            Total {safeRange.numbers.length} kartu · {sheets.length} lembar A4 (3×5)
+            Total {safeRange.numbers.length} kartu · {sheets.length} lembar A4 (3×4)
           </span>
         </div>
       </div>
@@ -229,94 +379,102 @@ export function QueueCardPrintModal({ open, onClose }: QueueCardPrintModalProps)
           </div>
         ) : (
           <div className="queue-print-list mx-auto space-y-6">
-            {sheets.map((cards, pageIdx) => (
+            {sheets.map((rows, pageIdx) => (
               <div
                 key={pageIdx}
                 className="queue-sheet-page mx-auto rounded-xl border border-slate-300 bg-white p-6 shadow-xl print:p-0"
               >
                 <div className="queue-print-toolbar mb-2 flex items-center justify-between text-[11px] font-semibold text-slate-400">
                   <span>
-                    Lembar {pageIdx + 1} dari {sheets.length} (A4 Portrait · 3×5)
+                    Lembar {pageIdx + 1} dari {sheets.length} (A4 Portrait · 3×4)
                   </span>
                   <span>Potong mengikuti garis putus-putus</span>
                 </div>
 
-                {/* 3x5 Grid with shared dashed cutting borders */}
-                <div className="queue-card-grid grid grid-cols-3 border-t border-l border-dashed border-slate-400">
-                  {cards.map((num, slotIdx) => (
-                    <div
-                      key={slotIdx}
-                      className="queue-card-cell relative flex flex-col items-center justify-between overflow-hidden border-r border-b border-dashed border-slate-400 bg-white px-2 pt-2.5 pb-2.5 text-center"
-                    >
-                      {num !== null ? (
-                        <>
-                          {/* Official 2-tone top bar */}
-                          <div className="absolute inset-x-0 top-0 flex h-[3.5px]">
-                            <div className="h-full w-3/4 bg-[#004D40]" />
-                            <div className="h-full w-1/4 bg-[#F2C200]" />
-                          </div>
+                {/* 3x5 Print-Native HTML Table with dashed cutting lines */}
+                <table className="queue-card-table w-full table-fixed border-collapse bg-white">
+                  <tbody>
+                    {rows.map((rowNums, rowIdx) => (
+                      <tr key={rowIdx}>
+                        {rowNums.map((num, colIdx) => (
+                          <td
+                            key={colIdx}
+                            className="queue-card-cell border border-dashed border-slate-400 bg-white p-0 align-top"
+                          >
+                            {num !== null ? (
+                              <div className="flex h-full flex-col justify-between pb-3 text-center">
+                                {/* Official 2-tone top bar */}
+                                <div className="flex h-[4px] w-full shrink-0">
+                                  <div className="h-full w-3/4 bg-[#004D40]" />
+                                  <div className="h-full w-1/4 bg-[#F2C200]" />
+                                </div>
 
-                          {/* Top Logo(s) + Event Title */}
-                          <div className="mt-1 flex w-full flex-col items-center gap-1">
-                            {logoMode === 'single' ? (
-                              <img
-                                src={compactSingleLogo}
-                                alt="Al-Andalus"
-                                className="h-8 w-8 object-contain"
-                              />
-                            ) : sevenStripUrl ? (
-                              <img
-                                src={sevenStripUrl}
-                                alt="7 Logo Lembaga Penyelenggara & Mitra"
-                                className="h-[20px] w-auto max-w-full object-contain"
-                              />
-                            ) : (
-                              <div className="flex w-full flex-nowrap items-center justify-center gap-[3px]">
-                                {ALL_LOGO_VARIANTS.map((variant) => {
-                                  const meta = LOGO_REGISTRY[variant];
-                                  return (
-                                    <div
-                                      key={variant}
-                                      className={`flex h-[20px] shrink-0 items-center justify-center rounded-[4px] ${
-                                        meta.needsDarkBg
-                                          ? 'bg-[#004D40] px-[3px]'
-                                          : 'bg-white px-[1.5px]'
-                                      }`}
-                                    >
+                                <div className="flex flex-1 flex-col items-center justify-between px-1.5 pt-2.5">
+                                  {/* Top Logo(s) + Event Title */}
+                                  <div className="flex w-full flex-col items-center gap-1.5">
+                                    {logoMode === 'single' ? (
                                       <img
-                                        src={compactMap[variant] || meta.src}
-                                        alt={meta.alt}
-                                        className="h-[16px] w-auto max-w-[23px] object-contain"
+                                        src={compactSingleLogo}
+                                        alt="Al-Andalus"
+                                        className="h-11 w-11 object-contain"
                                       />
-                                    </div>
-                                  );
-                                })}
+                                    ) : sevenStripUrl ? (
+                                      <img
+                                        src={sevenStripUrl}
+                                        alt="7 Logo Lembaga Penyelenggara & Mitra"
+                                        className="h-auto max-h-[28px] w-full max-w-[232px] object-contain"
+                                      />
+                                    ) : (
+                                      <div className="flex w-full flex-nowrap items-center justify-center gap-[2.5px]">
+                                        {ALL_LOGO_VARIANTS.map((variant) => {
+                                          const meta = LOGO_REGISTRY[variant];
+                                          return (
+                                            <div
+                                              key={variant}
+                                              className={`flex h-[24px] shrink-0 items-center justify-center rounded-[4px] ${
+                                                meta.needsDarkBg
+                                                  ? 'bg-[#004D40] px-[3px]'
+                                                  : 'bg-white px-[1.5px]'
+                                              }`}
+                                            >
+                                              <img
+                                                src={compactMap[variant] || meta.src}
+                                                alt={meta.alt}
+                                                className="h-[20px] w-auto max-w-[26px] object-contain"
+                                              />
+                                            </div>
+                                          );
+                                        })}
+                                      </div>
+                                    )}
+
+                                    <p className="text-[11.5px] leading-tight font-extrabold tracking-[0.07em] text-[#004D40] uppercase">
+                                      KHITAN MASSAL 2026
+                                    </p>
+                                  </div>
+
+                                  {/* Large Queue Number */}
+                                  <div className="my-auto flex flex-col items-center justify-center py-1">
+                                    <span className="text-[9.5px] font-bold tracking-[0.18em] text-slate-500 uppercase">
+                                      Nomor Antrean
+                                    </span>
+                                    <span className="mt-1 font-mono text-[58px] leading-none font-extrabold tracking-tight text-[#004D40] tabular-nums">
+                                      {formatQueueNumber(num)}
+                                    </span>
+                                  </div>
+
+                                  <div className="h-[2.5px] w-14 rounded-full bg-[#F2C200]" />
+                                </div>
                               </div>
+                            ) : (
+                              <div className="h-full w-full" />
                             )}
-
-                            <p className="text-[10px] leading-tight font-extrabold tracking-wider text-[#004D40] uppercase">
-                              KHITAN MASSAL 2026
-                            </p>
-                          </div>
-
-                          {/* Large Queue Number */}
-                          <div className="my-auto flex flex-col items-center justify-center py-0.5">
-                            <span className="text-[8px] font-bold tracking-[0.18em] text-slate-500 uppercase">
-                              Nomor Antrean
-                            </span>
-                            <span className="mt-0.5 font-mono text-[48px] leading-none font-extrabold tracking-tight text-[#004D40] tabular-nums">
-                              {formatQueueNumber(num)}
-                            </span>
-                          </div>
-
-                          <div className="h-[2px] w-10 rounded-full bg-[#F2C200]" />
-                        </>
-                      ) : (
-                        <div className="h-full w-full" />
-                      )}
-                    </div>
-                  ))}
-                </div>
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             ))}
           </div>

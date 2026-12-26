@@ -6,7 +6,9 @@ let sevenLogoStripPromise: Promise<string | null> | null = null;
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();
-    img.crossOrigin = 'anonymous';
+    if (/^https?:\/\//i.test(src) && !src.startsWith(window.location.origin)) {
+      img.crossOrigin = 'anonymous';
+    }
     img.referrerPolicy = 'no-referrer';
     img.onload = () => resolve(img);
     img.onerror = () => reject(new Error(`Failed to load image: ${src}`));
@@ -39,7 +41,7 @@ function drawRoundedRect(
  * Downscales oversized local PNG assets once via an offscreen canvas so Chrome Print Preview
  * never hangs cloning hundreds of 3000px–4770px raw image bitmaps.
  */
-export function getCompactPrintLogo(src: string, maxSide = 160): Promise<string> {
+export function getCompactPrintLogo(src: string, maxSide = 140): Promise<string> {
   const key = `${src}::${maxSide}`;
   const existing = downscaledCache.get(key);
   if (existing) return existing;
@@ -74,7 +76,7 @@ export function getCompactPrintLogo(src: string, maxSide = 160): Promise<string>
 }
 
 /**
- * Composites all 7 official logos into a single lightweight high-DPI PNG strip (~15 KB)
+ * Composites all 7 official logos into a single lightweight PNG strip (~10 KB)
  * with #004D40 contrast frames baked in for white logos (Markaz & Sedekah Kreatif).
  */
 export function getSevenLogoStripDataUrl(): Promise<string | null> {
@@ -90,19 +92,19 @@ export function getSevenLogoStripDataUrl(): Promise<string | null> {
         })
       );
 
-      // Render at 4x oversampling for ~20px visual height -> crisp print edges
-      const badgeH = 80;
-      const iconMaxH = 62;
-      const iconMaxW = 92;
-      const gap = 12;
+      // Render at high-DPI with tight gaps so all 7 logos appear larger & sharper
+      const badgeH = 96;
+      const iconMaxH = 82;
+      const iconMaxW = 114;
+      const gap = 7;
 
       const items = loaded.map(({ meta, img }) => {
         const natW = img.naturalWidth || 64;
         const natH = img.naturalHeight || 64;
         const scale = Math.min(iconMaxH / natH, iconMaxW / natW);
-        const drawW = Math.max(12, Math.round(natW * scale));
-        const drawH = Math.max(12, Math.round(natH * scale));
-        const padX = meta.needsDarkBg ? 12 : 4;
+        const drawW = Math.max(16, Math.round(natW * scale));
+        const drawH = Math.max(16, Math.round(natH * scale));
+        const padX = meta.needsDarkBg ? 10 : 2;
         const boxW = drawW + padX * 2;
         return { meta, img, drawW, drawH, boxW };
       });
