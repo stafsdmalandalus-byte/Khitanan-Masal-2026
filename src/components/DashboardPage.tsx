@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
@@ -8,12 +8,14 @@ import {
   Download,
   Loader2,
   LogOut,
+  Menu,
   MessageCircle,
   Monitor,
   Printer,
   QrCode,
   RefreshCw,
   Stethoscope,
+  Ticket,
   Users,
 } from 'lucide-react';
 import {
@@ -40,6 +42,7 @@ import { AllLogosStrip, InstitutionLogo } from './InstitutionLogo';
 import { MedicalControlTab } from './MedicalControlTab';
 import { ADMIN_SESSION_KEY, PinLogin } from './PinLogin';
 import { PWAInstallButton } from './PWAInstallButton';
+import { QueueCardPrintModal } from './QueueCardPrintModal';
 import { useToast } from './ToastProvider';
 import { WaConfirmTab } from './WaConfirmTab';
 
@@ -67,9 +70,30 @@ export function DashboardPage() {
   const [refreshing, setRefreshing] = useState(false);
   const [syncingSheets, setSyncingSheets] = useState(false);
   const [consentModalOpen, setConsentModalOpen] = useState(false);
+  const [queueCardModalOpen, setQueueCardModalOpen] = useState(false);
+  const [headerMenuOpen, setHeaderMenuOpen] = useState(false);
   const [pendingDeleteOrphans, setPendingDeleteOrphans] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [lastSyncedAt, setLastSyncedAt] = useState<string>('');
+  const headerMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!headerMenuOpen) return;
+    const handlePointerDown = (e: MouseEvent) => {
+      if (headerMenuRef.current && !headerMenuRef.current.contains(e.target as Node)) {
+        setHeaderMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setHeaderMenuOpen(false);
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [headerMenuOpen]);
 
   const formatNowWib = () =>
     new Intl.DateTimeFormat('id-ID', {
@@ -315,61 +339,8 @@ ${quotedIds ? `\ndelete from public.peserta where id in (${quotedIds});` : ''}`;
             </div>
           </div>
 
-          {/* Action Zone */}
+          {/* Action Zone: Focused Live TV + Single Consolidated Menu */}
           <div className="flex shrink-0 items-center gap-2">
-            <PWAInstallButton compact />
-            {isSupabaseEnabled && (
-              <button
-                type="button"
-                onClick={handleSyncFromSheets}
-                disabled={syncingSheets}
-                title="Tarik pendaftar baru dari Google Sheets ke database cepat"
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50/70 px-2.5 py-2 text-xs font-bold text-[#0F5132] transition-colors hover:bg-emerald-100/70 disabled:opacity-60 sm:px-3.5 whitespace-nowrap"
-              >
-                {syncingSheets ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <CloudDownload className="h-4 w-4" />
-                )}
-                <span className="hidden sm:inline">Tarik Data Sheets</span>
-                <span className="sm:hidden">Sync</span>
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={() => setConsentModalOpen(true)}
-              disabled={loading || participants.length === 0}
-              title="Pratinjau & Cetak Form Persetujuan Tindakan RS Nur Hidayah (2 per A4)"
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#CBE5DD] bg-[#F2F9F5] px-2.5 py-2 text-xs font-bold text-[#004D40] transition-colors hover:bg-[#E1F3EE] disabled:opacity-50 sm:px-3.5 whitespace-nowrap"
-            >
-              <Printer className="h-4 w-4 text-[#004D40]" />
-              <span className="hidden md:inline">Form Persetujuan</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handleExportCsv}
-              disabled={loading || participants.length === 0}
-              title="Unduh Rekap Laporan CSV (Excel)"
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-50 sm:px-3.5 whitespace-nowrap"
-            >
-              <Download className="h-4 w-4 text-[#D97706]" />
-              <span className="hidden md:inline">Export CSV</span>
-            </button>
-
-            {!isSupabaseEnabled && (
-              <button
-                type="button"
-                onClick={() => loadData('manual')}
-                disabled={refreshing || loading}
-                className="inline-flex min-h-[40px] items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-60 sm:px-3.5 whitespace-nowrap"
-              >
-                <RefreshCw className={`h-4 w-4 text-[#0F5132] ${refreshing ? 'animate-spin' : ''}`} />
-                <span className="hidden sm:inline">Refresh</span>
-              </button>
-            )}
-
             <a
               href="/?mode=monitor"
               target="_blank"
@@ -381,15 +352,116 @@ ${quotedIds ? `\ndelete from public.peserta where id in (${quotedIds});` : ''}`;
               <span className="sm:hidden">Live TV</span>
             </a>
 
-            <button
-              type="button"
-              onClick={handleLogout}
-              title="Kunci Panel Panitia"
-              aria-label="Kunci Panel Panitia"
-              className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 text-slate-500 transition-colors hover:bg-slate-50 hover:text-slate-800"
-            >
-              <LogOut className="h-4 w-4" />
-            </button>
+            <div ref={headerMenuRef} className="relative">
+              <button
+                type="button"
+                onClick={() => setHeaderMenuOpen((v) => !v)}
+                aria-expanded={headerMenuOpen}
+                aria-label="Menu Panitia"
+                className={`inline-flex min-h-[40px] items-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold transition-colors whitespace-nowrap ${
+                  headerMenuOpen
+                    ? 'border-[#004D40] bg-[#004D40] text-white'
+                    : 'border-[#CBE5DD] bg-white text-[#004D40] hover:bg-[#F2F9F5]'
+                }`}
+              >
+                <Menu className="h-4 w-4" />
+                <span>Menu</span>
+              </button>
+
+              {headerMenuOpen && (
+                <div className="absolute top-12 right-0 z-40 w-64 overflow-hidden rounded-2xl border border-[#CBE5DD] bg-white p-1.5 text-left shadow-xl">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setHeaderMenuOpen(false);
+                      setQueueCardModalOpen(true);
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-bold text-slate-800 transition-colors hover:bg-[#F2F9F5] hover:text-[#004D40]"
+                  >
+                    <Ticket className="h-4 w-4 shrink-0 text-[#004D40]" />
+                    <span>Cetak No. Antrean (1–120)</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setHeaderMenuOpen(false);
+                      setConsentModalOpen(true);
+                    }}
+                    disabled={loading || participants.length === 0}
+                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-bold text-slate-800 transition-colors hover:bg-[#F2F9F5] hover:text-[#004D40] disabled:opacity-45"
+                  >
+                    <Printer className="h-4 w-4 shrink-0 text-[#004D40]" />
+                    <span>Cetak Form Persetujuan</span>
+                  </button>
+
+                  {isSupabaseEnabled ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setHeaderMenuOpen(false);
+                        handleSyncFromSheets();
+                      }}
+                      disabled={syncingSheets}
+                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-bold text-slate-800 transition-colors hover:bg-[#F2F9F5] hover:text-[#004D40] disabled:opacity-50"
+                    >
+                      {syncingSheets ? (
+                        <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[#0F5132]" />
+                      ) : (
+                        <CloudDownload className="h-4 w-4 shrink-0 text-[#0F5132]" />
+                      )}
+                      <span>Tarik Data Sheets</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setHeaderMenuOpen(false);
+                        loadData('manual');
+                      }}
+                      disabled={refreshing || loading}
+                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-bold text-slate-800 transition-colors hover:bg-[#F2F9F5] hover:text-[#004D40] disabled:opacity-50"
+                    >
+                      <RefreshCw
+                        className={`h-4 w-4 shrink-0 text-[#0F5132] ${refreshing ? 'animate-spin' : ''}`}
+                      />
+                      <span>Refresh Data</span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setHeaderMenuOpen(false);
+                      handleExportCsv();
+                    }}
+                    disabled={loading || participants.length === 0}
+                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-bold text-slate-800 transition-colors hover:bg-[#F2F9F5] hover:text-[#004D40] disabled:opacity-45"
+                  >
+                    <Download className="h-4 w-4 shrink-0 text-[#D97706]" />
+                    <span>Export CSV</span>
+                  </button>
+
+                  <div className="px-1 py-1 empty:hidden">
+                    <PWAInstallButton className="w-full justify-start" />
+                  </div>
+
+                  <div className="my-1 border-t border-slate-100" />
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setHeaderMenuOpen(false);
+                      handleLogout();
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-bold text-red-700 transition-colors hover:bg-red-50"
+                  >
+                    <LogOut className="h-4 w-4 shrink-0" />
+                    <span>Kunci Panel</span>
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </div>
 
@@ -615,6 +687,11 @@ ${quotedIds ? `\ndelete from public.peserta where id in (${quotedIds});` : ''}`;
         participants={participants}
         sessionConfig={sessionConfig}
         onClose={() => setConsentModalOpen(false)}
+      />
+
+      <QueueCardPrintModal
+        open={queueCardModalOpen}
+        onClose={() => setQueueCardModalOpen(false)}
       />
     </div>
   );

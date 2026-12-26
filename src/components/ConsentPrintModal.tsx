@@ -352,6 +352,8 @@ export function ConsentPrintModal({
       aria-modal="true"
       aria-labelledby="consent-print-title"
     >
+      <style>{`@media print { @page { size: A4 landscape; margin: 7mm 8mm; } }`}</style>
+
       {/* Interactive Toolbar (hidden automatically when printing) */}
       <div className="consent-print-toolbar shrink-0 border-b border-[#CBE5DD] bg-white px-4 py-3 shadow-sm sm:px-6">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3">

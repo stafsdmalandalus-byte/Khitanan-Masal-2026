@@ -135,14 +135,17 @@
     max-width: calc(50% - 16px);
     min-width: 0;
   }
+
+  .queue-sheet-page {
+    width: 794px;
+  }
+
+  .queue-card-cell {
+    height: 204px;
+  }
 }
 
 @media print {
-  @page {
-    size: A4 landscape;
-    margin: 7mm 8mm;
-  }
-
   html,
   body {
     width: 100% !important;
@@ -157,11 +160,13 @@
     print-color-adjust: exact !important;
   }
 
-  body.printing-consent-modal #root {
+  body.printing-consent-modal #root,
+  body.printing-queue-cards-modal #root {
     display: none !important;
   }
 
-  body.printing-consent-modal .consent-print-root {
+  body.printing-consent-modal .consent-print-root,
+  body.printing-queue-cards-modal .queue-print-root {
     position: static !important;
     inset: auto !important;
     display: block !important;
@@ -175,7 +180,9 @@
   }
 
   body.printing-consent-modal .consent-print-scroll,
-  body.printing-consent-modal .consent-print-list {
+  body.printing-consent-modal .consent-print-list,
+  body.printing-queue-cards-modal .queue-print-scroll,
+  body.printing-queue-cards-modal .queue-print-list {
     display: block !important;
     width: 100% !important;
     max-width: 100% !important;
@@ -185,11 +192,13 @@
     margin: 0 !important;
   }
 
-  body.printing-consent-modal .consent-print-toolbar {
+  body.printing-consent-modal .consent-print-toolbar,
+  body.printing-queue-cards-modal .queue-print-toolbar {
     display: none !important;
   }
 
-  body.printing-consent-modal .consent-sheet-page {
+  body.printing-consent-modal .consent-sheet-page,
+  body.printing-queue-cards-modal .queue-sheet-page {
     width: 100% !important;
     max-width: 100% !important;
     box-sizing: border-box !important;
@@ -204,7 +213,8 @@
     page-break-after: always;
   }
 
-  body.printing-consent-modal .consent-sheet-page:last-child {
+  body.printing-consent-modal .consent-sheet-page:last-child,
+  body.printing-queue-cards-modal .queue-sheet-page:last-child {
     break-after: auto !important;
     page-break-after: auto !important;
   }
@@ -226,5 +236,17 @@
     min-width: 0 !important;
     overflow: hidden !important;
     box-sizing: border-box !important;
+  }
+
+  body.printing-queue-cards-modal .queue-card-grid {
+    width: 100% !important;
+    box-sizing: border-box !important;
+  }
+
+  body.printing-queue-cards-modal .queue-card-cell {
+    height: 55mm !important;
+    box-sizing: border-box !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
   }
 }
