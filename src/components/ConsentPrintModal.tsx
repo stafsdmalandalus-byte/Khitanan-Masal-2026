@@ -9,6 +9,7 @@ import {
   isCheckedIn,
   resolveParticipantSession,
 } from '../utils/helpers';
+import { getCompactPrintLogo } from '../utils/printLogos';
 
 interface ConsentPrintModalProps {
   open: boolean;
@@ -63,6 +64,7 @@ interface ConsentSingleFormProps {
   tanggalKhitan: string;
   pemberiInformasi: string;
   penerimaInformasi: string;
+  logoSrc: string;
 }
 
 function ConsentSingleForm({
@@ -70,6 +72,7 @@ function ConsentSingleForm({
   tanggalKhitan,
   pemberiInformasi,
   penerimaInformasi,
+  logoSrc,
 }: ConsentSingleFormProps) {
   return (
     <div
@@ -80,7 +83,7 @@ function ConsentSingleForm({
       <div className="grid grid-cols-[46.4%_53.6%] border border-black">
         <div className="flex min-w-0 items-center gap-[5px] px-[6px] py-[4px]">
           <img
-            src={LOGO_NUR_HIDAYAH}
+            src={logoSrc}
             alt="RS Nur Hidayah"
             className="h-[48px] w-[48px] shrink-0 object-contain"
           />
@@ -292,6 +295,7 @@ export function ConsentPrintModal({
   const [penerimaManual, setPenerimaManual] = useState('');
   const [penerimaUseData, setPenerimaUseData] = useState(false);
   const [tanggalKhitan, setTanggalKhitan] = useState('Senin, 28 Desember 2026');
+  const [compactLogo, setCompactLogo] = useState<string>(LOGO_NUR_HIDAYAH);
 
   useEffect(() => {
     if (!open) return;
@@ -311,7 +315,12 @@ export function ConsentPrintModal({
   useEffect(() => {
     if (!open) return;
     document.body.classList.add('printing-consent-modal');
+    let cancelled = false;
+    getCompactPrintLogo(LOGO_NUR_HIDAYAH, 192).then((url) => {
+      if (!cancelled) setCompactLogo(url);
+    });
     return () => {
+      cancelled = true;
       document.body.classList.remove('printing-consent-modal');
     };
   }, [open]);
@@ -545,6 +554,7 @@ export function ConsentPrintModal({
                         tanggalKhitan={tanggalKhitan}
                         pemberiInformasi={pemberiInformasi}
                         penerimaInformasi={resolvedPenerima}
+                        logoSrc={compactLogo}
                       />
                     </div>
 
@@ -554,6 +564,7 @@ export function ConsentPrintModal({
                         tanggalKhitan={tanggalKhitan}
                         pemberiInformasi={pemberiInformasi}
                         penerimaInformasi={resolvedPenerima}
+                        logoSrc={compactLogo}
                       />
                     </div>
                   </div>
