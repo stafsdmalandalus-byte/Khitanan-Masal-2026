@@ -1,7 +1,7 @@
 import { ALL_LOGO_VARIANTS, LOGO_REGISTRY } from '../components/InstitutionLogo';
 
 const downscaledCache = new Map<string, Promise<string>>();
-let sevenLogoStripPromise: Promise<string | null> | null = null;
+const sevenLogoStripCache = new Map<number, Promise<string | null>>();
 
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -79,10 +79,11 @@ export function getCompactPrintLogo(src: string, maxSide = 140): Promise<string>
  * Composites all 7 official logos into a single lightweight PNG strip (~10 KB)
  * with #004D40 contrast frames baked in for white logos (Markaz & Sedekah Kreatif).
  */
-export function getSevenLogoStripDataUrl(): Promise<string | null> {
-  if (sevenLogoStripPromise) return sevenLogoStripPromise;
+export function getSevenLogoStripDataUrl(badgeH = 96): Promise<string | null> {
+  const existing = sevenLogoStripCache.get(badgeH);
+  if (existing) return existing;
 
-  sevenLogoStripPromise = (async () => {
+  const task = (async () => {
     try {
       const loaded = await Promise.all(
         ALL_LOGO_VARIANTS.map(async (variant) => {
@@ -92,11 +93,10 @@ export function getSevenLogoStripDataUrl(): Promise<string | null> {
         })
       );
 
-      // Render at high-DPI with tight gaps so all 7 logos appear larger & sharper
-      const badgeH = 96;
-      const iconMaxH = 82;
-      const iconMaxW = 114;
-      const gap = 7;
+      const scaleFactor = badgeH / 96;
+      const iconMaxH = Math.round(82 * scaleFactor);
+      const iconMaxW = Math.round(114 * scaleFactor);
+      const gap = Math.round(7 * scaleFactor);
 
       const items = loaded.map(({ meta, img }) => {
         const natW = img.naturalWidth || 64;
@@ -104,7 +104,7 @@ export function getSevenLogoStripDataUrl(): Promise<string | null> {
         const scale = Math.min(iconMaxH / natH, iconMaxW / natW);
         const drawW = Math.max(16, Math.round(natW * scale));
         const drawH = Math.max(16, Math.round(natH * scale));
-        const padX = meta.needsDarkBg ? 10 : 2;
+        const padX = Math.round((meta.needsDarkBg ? 10 : 2) * scaleFactor);
         const boxW = drawW + padX * 2;
         return { meta, img, drawW, drawH, boxW };
       });
@@ -122,9 +122,10 @@ export function getSevenLogoStripDataUrl(): Promise<string | null> {
       ctx.imageSmoothingQuality = 'high';
 
       let cursorX = 0;
+      const radius = Math.round(14 * scaleFactor);
       for (const item of items) {
         if (item.meta.needsDarkBg) {
-          drawRoundedRect(ctx, cursorX, 0, item.boxW, badgeH, 14);
+          drawRoundedRect(ctx, cursorX, 0, item.boxW, badgeH, radius);
           ctx.fillStyle = '#004D40';
           ctx.fill();
         }
@@ -136,10 +137,11 @@ export function getSevenLogoStripDataUrl(): Promise<string | null> {
 
       return canvas.toDataURL('image/png');
     } catch {
-      sevenLogoStripPromise = null;
+      sevenLogoStripCache.delete(badgeH);
       return null;
     }
   })();
 
-  return sevenLogoStripPromise;
+  sevenLogoStripCache.set(badgeH, task);
+  return task;
 }

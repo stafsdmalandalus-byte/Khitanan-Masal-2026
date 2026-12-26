@@ -14,6 +14,7 @@ import {
   Printer,
   QrCode,
   RefreshCw,
+  Signpost,
   Stethoscope,
   Ticket,
   Users,
@@ -43,6 +44,7 @@ import { MedicalControlTab } from './MedicalControlTab';
 import { ADMIN_SESSION_KEY, PinLogin } from './PinLogin';
 import { PWAInstallButton } from './PWAInstallButton';
 import { QueueCardPrintModal } from './QueueCardPrintModal';
+import { SignagePrintModal } from './SignagePrintModal';
 import { useToast } from './ToastProvider';
 import { WaConfirmTab } from './WaConfirmTab';
 
@@ -71,6 +73,7 @@ export function DashboardPage() {
   const [syncingSheets, setSyncingSheets] = useState(false);
   const [consentModalOpen, setConsentModalOpen] = useState(false);
   const [queueCardModalOpen, setQueueCardModalOpen] = useState(false);
+  const [signageModalOpen, setSignageModalOpen] = useState(false);
   const [headerMenuOpen, setHeaderMenuOpen] = useState(false);
   const [pendingDeleteOrphans, setPendingDeleteOrphans] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -386,6 +389,18 @@ ${quotedIds ? `\ndelete from public.peserta where id in (${quotedIds});` : ''}`;
                     type="button"
                     onClick={() => {
                       setHeaderMenuOpen(false);
+                      setSignageModalOpen(true);
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-bold text-slate-800 transition-colors hover:bg-[#F2F9F5] hover:text-[#004D40]"
+                  >
+                    <Signpost className="h-4 w-4 shrink-0 text-[#004D40]" />
+                    <span>Cetak Papan Petunjuk A4</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setHeaderMenuOpen(false);
                       setConsentModalOpen(true);
                     }}
                     disabled={loading || participants.length === 0}
@@ -692,6 +707,11 @@ ${quotedIds ? `\ndelete from public.peserta where id in (${quotedIds});` : ''}`;
       <QueueCardPrintModal
         open={queueCardModalOpen}
         onClose={() => setQueueCardModalOpen(false)}
+      />
+
+      <SignagePrintModal
+        open={signageModalOpen}
+        onClose={() => setSignageModalOpen(false)}
       />
     </div>
   );
