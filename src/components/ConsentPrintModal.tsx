@@ -490,7 +490,7 @@ export function ConsentPrintModal({
       </div>
 
       {/* Scrollable Landscape Sheet Preview (matches PDF 935.6pt x 612.1pt proportions -> ~1140px) */}
-      <div className="flex-1 overflow-auto p-4 sm:p-6">
+      <div className="consent-print-scroll flex-1 overflow-auto p-4 sm:p-6">
         {pages.length === 0 ? (
           <div className="mx-auto max-w-md rounded-2xl border border-slate-200 bg-white p-8 text-center">
             <p className="text-sm font-bold text-slate-800">Belum ada peserta pada filter ini</p>
@@ -499,7 +499,7 @@ export function ConsentPrintModal({
             </p>
           </div>
         ) : (
-          <div className="mx-auto space-y-6">
+          <div className="consent-print-list mx-auto space-y-6">
             {pages.map((participant) => {
               const resolvedPenerima = penerimaUseData
                 ? participant.namaAyah || ''

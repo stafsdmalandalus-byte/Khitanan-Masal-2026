@@ -118,14 +118,21 @@
 
 @media print {
   @page {
-    size: landscape;
-    margin: 5mm;
+    size: A4 landscape;
+    margin: 4mm;
   }
 
-  body.printing-consent-modal {
-    background: #ffffff !important;
+  html,
+  body {
+    width: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
     margin: 0 !important;
     padding: 0 !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
 
   body.printing-consent-modal #root {
@@ -136,8 +143,20 @@
     position: static !important;
     inset: auto !important;
     display: block !important;
+    width: 100% !important;
+    height: auto !important;
     overflow: visible !important;
     background: #ffffff !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  body.printing-consent-modal .consent-print-scroll,
+  body.printing-consent-modal .consent-print-list {
+    display: block !important;
+    width: 100% !important;
+    height: auto !important;
+    overflow: visible !important;
     padding: 0 !important;
     margin: 0 !important;
   }
@@ -147,19 +166,22 @@
   }
 
   body.printing-consent-modal .consent-sheet-page {
-    width: 100% !important;
+    width: 107.5% !important;
     max-width: none !important;
     margin: 0 !important;
     padding: 0 !important;
     border: none !important;
     box-shadow: none !important;
     border-radius: 0 !important;
+    zoom: 0.93;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
     break-after: page;
     page-break-after: always;
   }
 
   body.printing-consent-modal .consent-sheet-page:last-child {
-    break-after: auto;
-    page-break-after: auto;
+    break-after: auto !important;
+    page-break-after: auto !important;
   }
 }
