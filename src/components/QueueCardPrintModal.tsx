@@ -2,11 +2,14 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Printer, RotateCcw, X } from 'lucide-react';
 import { LOGO_AL_ANDALUS, formatQueueNumber } from '../utils/helpers';
+import { ALL_LOGO_VARIANTS, LOGO_REGISTRY } from './InstitutionLogo';
 
 interface QueueCardPrintModalProps {
   open: boolean;
   onClose: () => void;
 }
+
+type LogoMode = 'single' | 'all';
 
 const CARDS_PER_SHEET = 15; // 3 columns x 5 rows on A4 Portrait
 const DEFAULT_START = 1;
@@ -15,6 +18,7 @@ const DEFAULT_END = 120;
 export function QueueCardPrintModal({ open, onClose }: QueueCardPrintModalProps) {
   const [startNum, setStartNum] = useState<number>(DEFAULT_START);
   const [endNum, setEndNum] = useState<number>(DEFAULT_END);
+  const [logoMode, setLogoMode] = useState<LogoMode>('all');
 
   useEffect(() => {
     if (!open) return;
@@ -92,7 +96,7 @@ export function QueueCardPrintModal({ open, onClose }: QueueCardPrintModalProps)
           </div>
         </div>
 
-        {/* Range Filter Controls */}
+        {/* Range & Logo Mode Controls */}
         <div className="mx-auto mt-3 flex max-w-5xl flex-wrap items-center gap-3 border-t border-slate-100 pt-3 text-xs">
           <div className="flex items-center gap-2">
             <label htmlFor="queue-range-start" className="font-semibold text-slate-600">
@@ -138,6 +142,36 @@ export function QueueCardPrintModal({ open, onClose }: QueueCardPrintModalProps)
             </button>
           )}
 
+          {/* Logo Mode Segmented Switch */}
+          <div
+            className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-100 p-0.5"
+            role="group"
+            aria-label="Pilihan tampilan logo kartu"
+          >
+            <button
+              type="button"
+              onClick={() => setLogoMode('single')}
+              className={`min-h-[32px] rounded-md px-2.5 py-1 text-xs font-semibold whitespace-nowrap transition-colors ${
+                logoMode === 'single'
+                  ? 'bg-white text-[#004D40] shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              1 Logo
+            </button>
+            <button
+              type="button"
+              onClick={() => setLogoMode('all')}
+              className={`min-h-[32px] rounded-md px-2.5 py-1 text-xs font-semibold whitespace-nowrap transition-colors ${
+                logoMode === 'all'
+                  ? 'bg-white text-[#004D40] shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              7 Logo Lengkap
+            </button>
+          </div>
+
           <span className="ml-auto font-mono text-[11px] font-semibold text-slate-500 tabular-nums">
             Total {safeRange.numbers.length} kartu · {sheets.length} lembar A4 (3×5)
           </span>
@@ -164,7 +198,7 @@ export function QueueCardPrintModal({ open, onClose }: QueueCardPrintModalProps)
                 {cards.map((num, slotIdx) => (
                   <div
                     key={slotIdx}
-                    className="queue-card-cell relative flex flex-col items-center justify-between overflow-hidden border-r border-b border-dashed border-slate-400 bg-white px-2.5 pt-3 pb-3 text-center"
+                    className="queue-card-cell relative flex flex-col items-center justify-between overflow-hidden border-r border-b border-dashed border-slate-400 bg-white px-2 pt-2.5 pb-2.5 text-center"
                   >
                     {num !== null ? (
                       <>
@@ -174,24 +208,52 @@ export function QueueCardPrintModal({ open, onClose }: QueueCardPrintModalProps)
                           <div className="h-full w-1/4 bg-[#F2C200]" />
                         </div>
 
-                        {/* Logo + Event Title */}
-                        <div className="mt-1 flex flex-col items-center gap-1">
-                          <img
-                            src={LOGO_AL_ANDALUS}
-                            alt="Al-Andalus"
-                            className="h-8 w-8 object-contain"
-                          />
-                          <p className="text-[10.5px] leading-tight font-extrabold tracking-wider text-[#004D40] uppercase">
+                        {/* Top Logo(s) + Event Title */}
+                        <div className="mt-1 flex w-full flex-col items-center gap-1">
+                          {logoMode === 'single' ? (
+                            <img
+                              src={LOGO_AL_ANDALUS}
+                              alt="Al-Andalus"
+                              referrerPolicy="no-referrer"
+                              className="h-8 w-8 object-contain"
+                            />
+                          ) : (
+                            <div className="flex w-full flex-nowrap items-center justify-center gap-[3px]">
+                              {ALL_LOGO_VARIANTS.map((variant) => {
+                                const meta = LOGO_REGISTRY[variant];
+                                return (
+                                  <div
+                                    key={variant}
+                                    title={meta.alt}
+                                    className={`flex h-[20px] shrink-0 items-center justify-center rounded-[4px] ${
+                                      meta.needsDarkBg
+                                        ? 'bg-[#004D40] px-[3px]'
+                                        : 'bg-white px-[1.5px]'
+                                    }`}
+                                  >
+                                    <img
+                                      src={meta.src}
+                                      alt={meta.alt}
+                                      referrerPolicy="no-referrer"
+                                      className="h-[16px] w-auto max-w-[23px] object-contain"
+                                    />
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          )}
+
+                          <p className="text-[10px] leading-tight font-extrabold tracking-wider text-[#004D40] uppercase">
                             KHITAN MASSAL 2026
                           </p>
                         </div>
 
                         {/* Large Queue Number */}
-                        <div className="my-auto flex flex-col items-center justify-center py-1">
-                          <span className="text-[8.5px] font-bold tracking-[0.18em] text-slate-500 uppercase">
+                        <div className="my-auto flex flex-col items-center justify-center py-0.5">
+                          <span className="text-[8px] font-bold tracking-[0.18em] text-slate-500 uppercase">
                             Nomor Antrean
                           </span>
-                          <span className="mt-0.5 font-mono text-[50px] leading-none font-extrabold tracking-tight text-[#004D40] tabular-nums">
+                          <span className="mt-0.5 font-mono text-[48px] leading-none font-extrabold tracking-tight text-[#004D40] tabular-nums">
                             {formatQueueNumber(num)}
                           </span>
                         </div>
