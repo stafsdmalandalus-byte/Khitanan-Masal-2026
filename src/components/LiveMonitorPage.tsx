@@ -320,7 +320,7 @@ export function LiveMonitorPage() {
     <div className="flex min-h-screen flex-col bg-[#F2F9F5] text-[#113324] lg:h-screen lg:overflow-hidden">
       {/* Compact Single-Screen Smart TV Header */}
       <header className="shrink-0 border-b-2 border-[#3CA370] bg-[#DFF2E7] px-4 py-2 text-[#113E2B] lg:px-7 lg:py-2.5">
-        {/* Row 1: LIVE Left · Centered Monitor Title · Single 1-Click Control Menu Right */}
+        {/* Row 1: LIVE Left · All 7 Official Logos Center · Single Pengaturan Menu Right */}
         <div className="mx-auto grid max-w-[1680px] grid-cols-[auto_1fr_auto] items-center gap-3">
           <div className="flex items-center justify-self-start">
             <span className="inline-flex items-center gap-1.5 rounded-md border border-[#B5DEC8] bg-white px-2.5 py-1 text-[11px] font-bold tracking-wider text-[#113E2B] whitespace-nowrap">
@@ -329,9 +329,9 @@ export function LiveMonitorPage() {
             </span>
           </div>
 
-          <h1 className="truncate text-center text-base leading-tight font-extrabold tracking-tight text-[#0F3D29] sm:text-2xl lg:text-[28px]">
-            Monitor Antrean Khitan Massal 2026
-          </h1>
+          <div className="flex min-w-0 justify-center">
+            <AllLogosStrip surface="light" size="xs" />
+          </div>
 
           {/* Single Compact Menu Button */}
           <div ref={controlsMenuRef} className="relative justify-self-end">
@@ -466,8 +466,15 @@ export function LiveMonitorPage() {
           </div>
         </div>
 
-        {/* Row 2: Running Marquee Text of Institutions */}
-        <div className="mx-auto mt-2 max-w-[1680px] overflow-hidden rounded-lg border border-[#B5DEC8] bg-[#EDF8F2] py-1">
+        {/* Row 2: Centered Event Title */}
+        <div className="mx-auto mt-1.5 max-w-[1680px] text-center">
+          <h1 className="text-base leading-tight font-extrabold tracking-tight text-[#0F3D29] sm:text-2xl lg:text-[26px]">
+            Monitor Antrean Khitan Massal 2026
+          </h1>
+        </div>
+
+        {/* Row 3: Running Marquee Text of Institutions */}
+        <div className="mx-auto mt-1.5 max-w-[1680px] overflow-hidden rounded-lg border border-[#B5DEC8] bg-[#EDF8F2] py-1">
           <div className="monitor-marquee-track text-xs font-semibold text-[#145339] sm:text-sm">
             <span className="shrink-0 pr-12">{marqueeText}</span>
             <span className="shrink-0 pr-12" aria-hidden="true">
@@ -476,18 +483,14 @@ export function LiveMonitorPage() {
           </div>
         </div>
 
-        {/* Row 3: WIB Clock Directly Under Running Text + Official Logos */}
-        <div className="mx-auto mt-2 flex max-w-[1680px] flex-wrap items-center justify-center gap-x-5 gap-y-1.5">
-          <div className="flex items-baseline gap-2">
-            <span className="font-mono text-base font-extrabold text-[#0F3D29] tabular-nums sm:text-lg lg:text-xl">
-              {clock.time} WIB
-            </span>
-            <span className="text-xs font-semibold text-[#2A5E46] sm:text-sm">
-              · {clock.date}
-            </span>
-          </div>
-          <div className="hidden h-4 w-px bg-[#B5DEC8] sm:block" aria-hidden="true" />
-          <AllLogosStrip surface="light" size="xs" />
+        {/* Row 4: WIB Clock & Date Directly Under Running Text */}
+        <div className="mx-auto mt-1.5 flex max-w-[1680px] items-baseline justify-center gap-2">
+          <span className="font-mono text-base font-extrabold text-[#0F3D29] tabular-nums sm:text-lg lg:text-xl">
+            {clock.time} WIB
+          </span>
+          <span className="text-xs font-semibold text-[#2A5E46] sm:text-sm">
+            · {clock.date}
+          </span>
         </div>
       </header>
 
