@@ -119,7 +119,7 @@
 @media print {
   @page {
     size: A4 landscape;
-    margin: 4mm;
+    margin: 7mm 8mm;
   }
 
   html,
@@ -166,14 +166,14 @@
   }
 
   body.printing-consent-modal .consent-sheet-page {
-    width: 107.5% !important;
-    max-width: none !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
     margin: 0 !important;
     padding: 0 !important;
     border: none !important;
     box-shadow: none !important;
     border-radius: 0 !important;
-    zoom: 0.93;
     break-inside: avoid !important;
     page-break-inside: avoid !important;
     break-after: page;

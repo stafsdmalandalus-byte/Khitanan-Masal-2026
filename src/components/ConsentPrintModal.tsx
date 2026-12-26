@@ -73,18 +73,18 @@ function ConsentSingleForm({
 }: ConsentSingleFormProps) {
   return (
     <div
-      className="bg-white text-[#000000] select-text"
+      className="w-full min-w-0 overflow-hidden bg-white text-[#000000] select-text"
       style={{ fontFamily: '"Cambria", "Caladea", Georgia, "Times New Roman", serif' }}
     >
       {/* 1. Top Hospital Header Box (exact PDF 46.4% / 53.6% proportions) */}
       <div className="grid grid-cols-[46.4%_53.6%] border border-black">
-        <div className="flex items-center gap-[6px] px-[8px] py-[4px]">
+        <div className="flex min-w-0 items-center gap-[5px] px-[6px] py-[4px]">
           <img
             src={LOGO_NUR_HIDAYAH}
             alt="RS Nur Hidayah"
-            className="h-[52px] w-[52px] shrink-0 object-contain"
+            className="h-[48px] w-[48px] shrink-0 object-contain"
           />
-          <div className="flex-1 text-center text-[8pt] leading-[1.22]">
+          <div className="min-w-0 flex-1 text-center text-[7.5pt] leading-[1.2] sm:text-[8pt]">
             <p className="font-bold">RS NUR HIDAYAH</p>
             <p>Jl. Imogiri Timur Km 11,5 Trimulyo,</p>
             <p>Jetis Bantul Yogyakarta</p>
@@ -92,64 +92,66 @@ function ConsentSingleForm({
           </div>
         </div>
 
-        <div className="flex flex-col border-l border-black">
-          <div className="flex items-center gap-[6px] border-b border-black px-[7px] py-[3px] text-[8pt]">
+        <div className="flex min-w-0 flex-col border-l border-black">
+          <div className="flex items-center gap-[5px] border-b border-black px-[6px] py-[3px] text-[7.5pt] sm:text-[8pt]">
             <span className="shrink-0">No. RM :</span>
             <div className="flex items-center">
-              <span className="inline-block h-[15px] w-[15px] border border-black bg-white" />
-              <span className="inline-block h-[15px] w-[15px] border-y border-r border-black bg-white" />
+              <span className="inline-block h-[14px] w-[14px] border border-black bg-white" />
+              <span className="inline-block h-[14px] w-[14px] border-y border-r border-black bg-white" />
               <span className="mx-[2px] text-[7pt] leading-none font-bold">-</span>
-              <span className="inline-block h-[15px] w-[15px] border border-black bg-white" />
-              <span className="inline-block h-[15px] w-[15px] border-y border-r border-black bg-white" />
+              <span className="inline-block h-[14px] w-[14px] border border-black bg-white" />
+              <span className="inline-block h-[14px] w-[14px] border-y border-r border-black bg-white" />
               <span className="mx-[2px] text-[7pt] leading-none font-bold">-</span>
-              <span className="inline-block h-[15px] w-[15px] border border-black bg-white" />
-              <span className="inline-block h-[15px] w-[15px] border-y border-r border-black bg-white" />
+              <span className="inline-block h-[14px] w-[14px] border border-black bg-white" />
+              <span className="inline-block h-[14px] w-[14px] border-y border-r border-black bg-white" />
             </div>
           </div>
-          <div className="flex flex-1 items-center justify-center px-[6px] py-[6px] text-center text-[8pt] leading-[1.25] font-bold uppercase underline underline-offset-2">
+          <div className="flex flex-1 items-center justify-center px-[5px] py-[5px] text-center text-[7.5pt] leading-[1.22] font-bold uppercase underline underline-offset-2 sm:text-[8pt]">
             PERNYATAAN PERSETUJUAN TINDAKAN KEDOKTERAN SIRKUMSISI (KHITAN MASSAL)
           </div>
         </div>
       </div>
 
       {/* 2. Gray Sub-header Bar (Cambria 9pt Bold) */}
-      <div className="border-x border-b border-black bg-[#CCCCCC] px-2 py-[2.5px] text-center text-[9pt] leading-[1.2] font-bold uppercase">
+      <div className="border-x border-b border-black bg-[#CCCCCC] px-2 py-[2.5px] text-center text-[8.5pt] leading-[1.2] font-bold uppercase sm:text-[9pt]">
         PEMBERIAN INFORMASI DAN PERSETUJUAN TINDAKAN SIRKUMSISI (KHITAN MASSAL)
       </div>
 
       {/* 3. Open-Sided Metadata Section (Cambria 8pt, exact PDF 36.7% / 63.3% alignment) */}
-      <div className="text-[8pt] leading-[1.26]">
-        <div className="grid grid-cols-[36.7%_63.3%] border-b border-black py-[3px] pl-[4px]">
-          <span>Dokter Pelaksana Tindakan</span>
-          <span>: TIM KHITAN RS NUR HIDAYAH</span>
+      <div className="text-[7.5pt] leading-[1.24] sm:text-[8pt]">
+        <div className="grid grid-cols-[36.7%_63.3%] border-b border-black py-[2.5px] pl-[4px]">
+          <span className="min-w-0">Dokter Pelaksana Tindakan</span>
+          <span className="min-w-0 overflow-hidden whitespace-nowrap">
+            : TIM KHITAN RS NUR HIDAYAH
+          </span>
         </div>
 
-        <div className="space-y-[1.5px] pt-[4px] pb-[6px] pl-[4px]">
+        <div className="space-y-[1.5px] pt-[3.5px] pb-[5px] pl-[4px]">
           <div className="grid grid-cols-[36.7%_63.3%]">
-            <span>Tanggal Pelaksanaan khitan</span>
-            <span>
+            <span className="min-w-0">Tanggal Pelaksanaan khitan</span>
+            <span className="min-w-0 overflow-hidden whitespace-nowrap">
               :{' '}
               {tanggalKhitan.trim() ||
                 '...................................................................................'}
             </span>
           </div>
           <div className="grid grid-cols-[36.7%_63.3%]">
-            <span>Pemberi Informasi</span>
-            <span>
+            <span className="min-w-0">Pemberi Informasi</span>
+            <span className="min-w-0 overflow-hidden whitespace-nowrap">
               :{' '}
               {pemberiInformasi.trim() ||
                 '...................................................................................'}
             </span>
           </div>
           <div className="grid grid-cols-[36.7%_44.3%_19%]">
-            <span>Nama Pasien</span>
-            <span className="truncate pr-1">
+            <span className="min-w-0">Nama Pasien</span>
+            <span className="min-w-0 overflow-hidden pr-1 whitespace-nowrap">
               :{' '}
               <span className="font-bold">
                 {participant?.namaAnak || '.................................................'}
               </span>
             </span>
-            <span>
+            <span className="min-w-0 overflow-hidden whitespace-nowrap">
               Umur :{' '}
               <span className="font-bold">
                 {participant ? formatUsia(participant.usia) : '............'}
@@ -157,8 +159,8 @@ function ConsentSingleForm({
             </span>
           </div>
           <div className="grid grid-cols-[36.7%_44.3%_19%] items-start">
-            <span className="leading-[1.15]">Penerima Informasi/ Pemberi Persetujuan</span>
-            <span className="truncate pr-1">
+            <span className="min-w-0 leading-[1.15]">Penerima Informasi/ Pemberi Persetujuan</span>
+            <span className="min-w-0 overflow-hidden pr-1 whitespace-nowrap">
               :{' '}
               {penerimaInformasi.trim() ? (
                 <span className="font-bold">{penerimaInformasi.trim()}</span>
@@ -166,21 +168,23 @@ function ConsentSingleForm({
                 '.........................................................'
               )}
             </span>
-            <span>Umur : ............</span>
+            <span className="min-w-0 overflow-hidden whitespace-nowrap">Umur : ............</span>
           </div>
           <div className="grid grid-cols-[36.7%_63.3%]">
             <span />
-            <span>Hubungan dengan pasien : Suami/ istri/ Anak/ Ibu/ Ayah / Diri Sendiri.</span>
+            <span className="min-w-0">
+              Hubungan dengan pasien : Suami/ istri/ Anak/ Ibu/ Ayah / Diri Sendiri.
+            </span>
           </div>
           <div className="grid grid-cols-[36.7%_63.3%]">
             <span />
-            <span>Jenis Kelamin : ( Laki -laki/ Perempuan* )</span>
+            <span className="min-w-0">Jenis Kelamin : ( Laki -laki/ Perempuan* )</span>
           </div>
         </div>
       </div>
 
       {/* 4. Unified 11-Row Table + Bottom Signature Grid (exact PDF col widths: 4.9% / 19.9% / 53.6% / 21.6%) */}
-      <table className="w-full table-fixed border-collapse border border-black text-[8pt] leading-[1.2]">
+      <table className="w-full table-fixed border-collapse border border-black text-[7.5pt] leading-[1.18] sm:text-[8pt]">
         <colgroup>
           <col style={{ width: '4.9%' }} />
           <col style={{ width: '19.9%' }} />
@@ -221,17 +225,17 @@ function ConsentSingleForm({
               Dengan ini menyatakan bahwa saya telah menerangkan hal – hal di atas secara benar dan
               jelas dan memberikan kesempatan untuk bertanya dan/ atau berdiskusi
             </td>
-            <td className="border border-black px-[4px] py-[3px] text-center align-top">
-              <div className="flex min-h-[46px] flex-col justify-between">
+            <td className="border border-black px-[3px] py-[3px] text-center align-top">
+              <div className="flex min-h-[44px] flex-col justify-between overflow-hidden">
                 <span>Yang Menyatakan</span>
-                <span>(dr...............................)</span>
+                <span className="whitespace-nowrap">(dr.......................)</span>
               </div>
             </td>
           </tr>
 
           {/* Bottom Row 2: Patient/Parent Consent Declaration & Signatures */}
           <tr>
-            <td colSpan={3} className="border border-black px-[5px] py-[3px] align-top leading-[1.24]">
+            <td colSpan={3} className="border border-black px-[5px] py-[3px] align-top leading-[1.22]">
               Dengan ini menyatakan bahwa saya telah menerima informasi sebagaimana di atas yang
               saya beri tanda/paraf di kolom kanannya, dan telah memahami manfaat tindakan tersebut
               sebagaimana telah dijelaskan seperti di atas kepada saya, termasuk risiko dan
@@ -239,15 +243,15 @@ function ConsentSingleForm({
               bukanlah ilmu pasti, maka keberhasilan tindakan kedokteran bukanlah keniscayaan,
               melainkan sangat bergantung kepada izin Tuhan Yang Maha Esa.
             </td>
-            <td className="border border-black px-[4px] py-[3px] text-center align-top">
-              <div className="flex min-h-[96px] flex-col justify-between">
+            <td className="border border-black px-[3px] py-[3px] text-center align-top">
+              <div className="flex min-h-[92px] flex-col justify-between overflow-hidden">
                 <div className="flex flex-col justify-between">
                   <span>Yang Menyatakan</span>
-                  <span className="mt-[28px]">(.................................)</span>
+                  <span className="mt-[26px] whitespace-nowrap">(.........................)</span>
                 </div>
                 <div className="mt-[6px] flex flex-col justify-between">
                   <span>Saksi Pihak Pasien</span>
-                  <span className="mt-[28px]">(.................................)</span>
+                  <span className="mt-[26px] whitespace-nowrap">(.........................)</span>
                 </div>
               </div>
             </td>
@@ -520,7 +524,7 @@ export function ConsentPrintModal({
                     <span>Kiri &amp; Kanan identik (arsip RS &amp; keluarga/panitia)</span>
                   </div>
 
-                  <div className="grid grid-cols-[1fr_36px_1fr] items-start print:grid-cols-[1fr_28px_1fr]">
+                  <div className="grid grid-cols-[minmax(0,1fr)_32px_minmax(0,1fr)] items-start print:grid-cols-[minmax(0,1fr)_24px_minmax(0,1fr)]">
                     <ConsentSingleForm
                       participant={participant}
                       tanggalKhitan={tanggalKhitan}
