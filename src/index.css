@@ -116,6 +116,27 @@
   }
 }
 
+@media screen {
+  .consent-sheet-page {
+    width: 1140px;
+  }
+
+  .consent-two-up {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 32px;
+    width: 100%;
+  }
+
+  .consent-half-col {
+    flex: 0 0 calc(50% - 16px);
+    width: calc(50% - 16px);
+    max-width: calc(50% - 16px);
+    min-width: 0;
+  }
+}
+
 @media print {
   @page {
     size: A4 landscape;
@@ -124,7 +145,8 @@
 
   html,
   body {
-    width: auto !important;
+    width: 100% !important;
+    max-width: 100% !important;
     height: auto !important;
     min-height: 0 !important;
     margin: 0 !important;
@@ -144,6 +166,7 @@
     inset: auto !important;
     display: block !important;
     width: 100% !important;
+    max-width: 100% !important;
     height: auto !important;
     overflow: visible !important;
     background: #ffffff !important;
@@ -155,6 +178,7 @@
   body.printing-consent-modal .consent-print-list {
     display: block !important;
     width: 100% !important;
+    max-width: 100% !important;
     height: auto !important;
     overflow: visible !important;
     padding: 0 !important;
@@ -183,5 +207,24 @@
   body.printing-consent-modal .consent-sheet-page:last-child {
     break-after: auto !important;
     page-break-after: auto !important;
+  }
+
+  body.printing-consent-modal .consent-two-up {
+    display: flex !important;
+    align-items: flex-start !important;
+    justify-content: space-between !important;
+    gap: 8mm !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+  }
+
+  body.printing-consent-modal .consent-half-col {
+    flex: 0 0 calc(50% - 4mm) !important;
+    width: calc(50% - 4mm) !important;
+    max-width: calc(50% - 4mm) !important;
+    min-width: 0 !important;
+    overflow: hidden !important;
+    box-sizing: border-box !important;
   }
 }

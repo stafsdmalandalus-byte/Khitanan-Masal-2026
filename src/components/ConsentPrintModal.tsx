@@ -84,7 +84,7 @@ function ConsentSingleForm({
             alt="RS Nur Hidayah"
             className="h-[48px] w-[48px] shrink-0 object-contain"
           />
-          <div className="min-w-0 flex-1 text-center text-[7.5pt] leading-[1.2] sm:text-[8pt]">
+          <div className="min-w-0 flex-1 text-center text-[8pt] leading-[1.2] print:text-[7.4pt]">
             <p className="font-bold">RS NUR HIDAYAH</p>
             <p>Jl. Imogiri Timur Km 11,5 Trimulyo,</p>
             <p>Jetis Bantul Yogyakarta</p>
@@ -93,7 +93,7 @@ function ConsentSingleForm({
         </div>
 
         <div className="flex min-w-0 flex-col border-l border-black">
-          <div className="flex items-center gap-[5px] border-b border-black px-[6px] py-[3px] text-[7.5pt] sm:text-[8pt]">
+          <div className="flex items-center gap-[5px] border-b border-black px-[6px] py-[3px] text-[8pt] print:text-[7.4pt]">
             <span className="shrink-0">No. RM :</span>
             <div className="flex items-center">
               <span className="inline-block h-[14px] w-[14px] border border-black bg-white" />
@@ -106,19 +106,19 @@ function ConsentSingleForm({
               <span className="inline-block h-[14px] w-[14px] border-y border-r border-black bg-white" />
             </div>
           </div>
-          <div className="flex flex-1 items-center justify-center px-[5px] py-[5px] text-center text-[7.5pt] leading-[1.22] font-bold uppercase underline underline-offset-2 sm:text-[8pt]">
+          <div className="flex flex-1 items-center justify-center px-[5px] py-[5px] text-center text-[8pt] leading-[1.22] font-bold uppercase underline underline-offset-2 print:text-[7.4pt]">
             PERNYATAAN PERSETUJUAN TINDAKAN KEDOKTERAN SIRKUMSISI (KHITAN MASSAL)
           </div>
         </div>
       </div>
 
       {/* 2. Gray Sub-header Bar (Cambria 9pt Bold) */}
-      <div className="border-x border-b border-black bg-[#CCCCCC] px-2 py-[2.5px] text-center text-[8.5pt] leading-[1.2] font-bold uppercase sm:text-[9pt]">
+      <div className="border-x border-b border-black bg-[#CCCCCC] px-2 py-[2.5px] text-center text-[9pt] leading-[1.2] font-bold uppercase print:text-[8.2pt]">
         PEMBERIAN INFORMASI DAN PERSETUJUAN TINDAKAN SIRKUMSISI (KHITAN MASSAL)
       </div>
 
       {/* 3. Open-Sided Metadata Section (Cambria 8pt, exact PDF 36.7% / 63.3% alignment) */}
-      <div className="text-[7.5pt] leading-[1.24] sm:text-[8pt]">
+      <div className="text-[8pt] leading-[1.24] print:text-[7.4pt]">
         <div className="grid grid-cols-[36.7%_63.3%] border-b border-black py-[2.5px] pl-[4px]">
           <span className="min-w-0">Dokter Pelaksana Tindakan</span>
           <span className="min-w-0 overflow-hidden whitespace-nowrap">
@@ -184,7 +184,7 @@ function ConsentSingleForm({
       </div>
 
       {/* 4. Unified 11-Row Table + Bottom Signature Grid (exact PDF col widths: 4.9% / 19.9% / 53.6% / 21.6%) */}
-      <table className="w-full table-fixed border-collapse border border-black text-[7.5pt] leading-[1.18] sm:text-[8pt]">
+      <table className="w-full table-fixed border-collapse border border-black text-[8pt] leading-[1.18] print:text-[7.4pt]">
         <colgroup>
           <col style={{ width: '4.9%' }} />
           <col style={{ width: '19.9%' }} />
@@ -512,7 +512,7 @@ export function ConsentPrintModal({
               return (
                 <div
                   key={participant.id}
-                  className="consent-sheet-page mx-auto w-[1140px] rounded-xl border border-slate-300 bg-white p-6 shadow-xl print:w-full print:p-0"
+                  className="consent-sheet-page mx-auto rounded-xl border border-slate-300 bg-white p-6 shadow-xl print:p-0"
                 >
                   <div className="consent-print-toolbar mb-2 flex items-center justify-between text-[11px] font-semibold text-slate-400">
                     <span>
@@ -524,22 +524,24 @@ export function ConsentPrintModal({
                     <span>Kiri &amp; Kanan identik (arsip RS &amp; keluarga/panitia)</span>
                   </div>
 
-                  <div className="grid grid-cols-[minmax(0,1fr)_32px_minmax(0,1fr)] items-start print:grid-cols-[minmax(0,1fr)_24px_minmax(0,1fr)]">
-                    <ConsentSingleForm
-                      participant={participant}
-                      tanggalKhitan={tanggalKhitan}
-                      pemberiInformasi={pemberiInformasi}
-                      penerimaInformasi={resolvedPenerima}
-                    />
+                  <div className="consent-two-up">
+                    <div className="consent-half-col">
+                      <ConsentSingleForm
+                        participant={participant}
+                        tanggalKhitan={tanggalKhitan}
+                        pemberiInformasi={pemberiInformasi}
+                        penerimaInformasi={resolvedPenerima}
+                      />
+                    </div>
 
-                    <div />
-
-                    <ConsentSingleForm
-                      participant={participant}
-                      tanggalKhitan={tanggalKhitan}
-                      pemberiInformasi={pemberiInformasi}
-                      penerimaInformasi={resolvedPenerima}
-                    />
+                    <div className="consent-half-col">
+                      <ConsentSingleForm
+                        participant={participant}
+                        tanggalKhitan={tanggalKhitan}
+                        pemberiInformasi={pemberiInformasi}
+                        penerimaInformasi={resolvedPenerima}
+                      />
+                    </div>
                   </div>
                 </div>
               );
