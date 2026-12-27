@@ -24,7 +24,7 @@ import {
   extractParticipantIdFromQr,
   formatQueueNumber,
   formatUsia,
-  getSessionStartHour,
+  getSessionStartMinutes,
   isCheckedIn,
   resolveParticipantSession,
 } from '../utils/helpers';
@@ -120,15 +120,18 @@ export function CheckinTab({
 
   const isArrivingEarlyForSession = useMemo(() => {
     if (!selectedSession) return false;
-    const startHour = getSessionStartHour(selectedSession);
-    if (startHour === null) return false;
-    const wibHourStr = new Intl.DateTimeFormat('en-GB', {
+    const startMinutes = getSessionStartMinutes(selectedSession);
+    if (startMinutes === null) return false;
+    const wibParts = new Intl.DateTimeFormat('en-GB', {
       timeZone: 'Asia/Jakarta',
       hour: '2-digit',
+      minute: '2-digit',
       hour12: false,
-    }).format(new Date());
-    const currentWibHour = parseInt(wibHourStr, 10);
-    return Number.isFinite(currentWibHour) && currentWibHour < startHour;
+    }).formatToParts(new Date());
+    const wibHour = parseInt(wibParts.find((part) => part.type === 'hour')?.value ?? '', 10);
+    const wibMinute = parseInt(wibParts.find((part) => part.type === 'minute')?.value ?? '', 10);
+    if (!Number.isFinite(wibHour) || !Number.isFinite(wibMinute)) return false;
+    return wibHour * 60 + wibMinute < startMinutes;
   }, [selectedSession]);
 
   const autocompleteResults = useMemo(() => {

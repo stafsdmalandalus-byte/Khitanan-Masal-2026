@@ -1,6 +1,6 @@
 export type ActionStatus = 'Menunggu' | 'Sedang Ditangani' | 'Selesai';
 
-export type SessionId = 1 | 2 | 3 | 4;
+export type SessionId = 1 | 2;
 
 export interface SessionConfigItem {
   id: SessionId;

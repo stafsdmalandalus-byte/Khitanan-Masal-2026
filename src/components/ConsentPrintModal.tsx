@@ -20,7 +20,7 @@ interface ConsentPrintModalProps {
   onClose: () => void;
 }
 
-type PrintScope = 'single' | 'all' | 'hadir' | 'sesi1' | 'sesi2' | 'sesi3' | 'sesi4';
+type PrintScope = 'single' | 'all' | 'hadir' | 'sesi1' | 'sesi2';
 
 const CONSENT_INFO_ROWS = [
   { no: 1, jenis: 'Diagnosa (WD & DD)', isi: 'Indikasi Sirkumsisi' },
@@ -341,7 +341,7 @@ export function ConsentPrintModal({
     if (scope === 'hadir') {
       return sortedParticipants.filter((p) => isCheckedIn(p.statusKehadiran));
     }
-    if (scope === 'sesi1' || scope === 'sesi2' || scope === 'sesi3' || scope === 'sesi4') {
+    if (scope === 'sesi1' || scope === 'sesi2') {
       const targetId = Number(scope.replace('sesi', ''));
       return sortedParticipants.filter(
         (p) => resolveParticipantSession(p, sessionConfig).id === targetId

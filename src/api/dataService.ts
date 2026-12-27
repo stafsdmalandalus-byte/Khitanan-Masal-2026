@@ -27,8 +27,10 @@ import { isSupabaseEnabled, supabase } from './supabaseClient';
 
 export { isSupabaseEnabled };
 
-const SESSION_CONFIG_STORAGE_KEY = 'khitan_session_config_v1';
-const WA_H5_LOCAL_SENT_KEY = 'khitan_wa_h5_sent_v1';
+const SESSION_CONFIG_STORAGE_KEY = 'khitan_session_config_v2';
+const WA_H5_LOCAL_SENT_KEY = 'khitan_wa_h5_sent_v2';
+const WA_H5_MIGRATION_KEY = 'khitan_wa_h5_reset_2sesi_v1';
+const WA_H5_MIGRATION_ROW_ID = 'wa_h5_reset_2026_2sesi';
 const ACTION_ROOMS_STORAGE_KEY = 'khitan_action_rooms_v1';
 const ACTION_ROOMS_CHANNEL = 'khitan-action-rooms-sync';
 const GIFT_PICKUPS_STORAGE_KEY = 'khitan_gift_pickups_v1';
@@ -79,7 +81,7 @@ export function getLocalSessionConfig(): SessionConfigItem[] {
     const raw = localStorage.getItem(SESSION_CONFIG_STORAGE_KEY);
     if (!raw) return DEFAULT_SESSION_CONFIG;
     const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed) && parsed.length === 4) {
+    if (Array.isArray(parsed) && parsed.length === 2) {
       return parsed as SessionConfigItem[];
     }
     return DEFAULT_SESSION_CONFIG;
@@ -705,7 +707,7 @@ export async function syncSheetsToSupabase(): Promise<{
 }
 
 /**
- * Loads the 4-session schedule config from Supabase (if table exists) with localStorage fallback.
+ * Loads the 2-session schedule config from Supabase (if table exists) with localStorage fallback.
  */
 export async function fetchSessionConfig(): Promise<{
   config: SessionConfigItem[];
@@ -730,7 +732,7 @@ export async function fetchSessionConfig(): Promise<{
   }
 
   const dbConfig = data?.config;
-  if (Array.isArray(dbConfig) && dbConfig.length === 4) {
+  if (Array.isArray(dbConfig) && dbConfig.length === 2) {
     const typed = dbConfig as SessionConfigItem[];
     saveLocalSessionConfig(typed);
     return { config: typed, dbSchemaReady: true };
@@ -874,7 +876,7 @@ export function subscribeActionRoomsRealtime(onChange: (capacity: number) => voi
 }
 
 /**
- * Saves 4-session config and updates every participant's `sesi` label in Supabase (with graceful fallback).
+ * Saves 2-session config and updates every participant's `sesi` label in Supabase (with graceful fallback).
  */
 export async function saveSessionConfigAndSyncPeserta(
   config: SessionConfigItem[],
@@ -898,7 +900,7 @@ export async function saveSessionConfigAndSyncPeserta(
     throw new Error(`Gagal menyimpan pengaturan sesi: ${cfgError.message}`);
   }
 
-  // Update `sesi` field per session group in Supabase (at most 4 clean UPDATE queries)
+  // Update `sesi` field per session group in Supabase (at most 2 clean UPDATE queries)
   for (const session of config) {
     const ids = participants
       .filter((p) => resolveParticipantSession(p, config).id === session.id)
@@ -948,6 +950,159 @@ export async function markWaH5Sent(id: string): Promise<{ ok: boolean; savedToDb
   }
 
   return { ok: true, savedToDb: true };
+}
+
+/**
+ * Resets all participants' WA Info Sesi (`status_wa_h5`) back to 'Belum Dikirim'
+ * so committee members can send updated schedule notifications cleanly to everyone.
+ */
+export async function resetAllWaH5Status(): Promise<{ ok: boolean }> {
+  try {
+    localStorage.removeItem(WA_H5_LOCAL_SENT_KEY);
+    localStorage.removeItem('khitan_wa_h5_sent_v1');
+  } catch {
+    // ignore storage limits
+  }
+
+  if (!isSupabaseEnabled || !supabase) {
+    return { ok: true };
+  }
+
+  const { error } = await supabase
+    .from('peserta')
+    .update({ status_wa_h5: 'Belum Dikirim', updated_at: new Date().toISOString() })
+    .neq('id', '');
+
+  if (error && !isMissingSchemaError(error)) {
+    throw new Error(`Gagal mereset status WA Info Sesi: ${error.message}`);
+  }
+
+  return { ok: true };
+}
+
+let migrationPromise: Promise<boolean> | null = null;
+
+/**
+ * One-time safe migration when moving from the old 4-session schedule to the 2-session schedule:
+ * resets `status_wa_h5` back to 'Belum Dikirim' and updates stale 4-session config in DB once.
+ */
+export async function ensureWaH5BroadcastResetOnce(): Promise<boolean> {
+  try {
+    if (localStorage.getItem(WA_H5_MIGRATION_KEY) === 'done') {
+      return false;
+    }
+  } catch {
+    // proceed
+  }
+
+  if (migrationPromise) return migrationPromise;
+
+  migrationPromise = (async () => {
+    try {
+      try {
+        localStorage.removeItem('khitan_session_config_v1');
+        localStorage.removeItem('khitan_wa_h5_sent_v1');
+      } catch {
+        // ignore storage errors
+      }
+
+      if (!isSupabaseEnabled || !supabase) {
+        try {
+          localStorage.removeItem(WA_H5_LOCAL_SENT_KEY);
+          localStorage.setItem(WA_H5_MIGRATION_KEY, 'done');
+        } catch {
+          // ignore
+        }
+        return true;
+      }
+
+      const { data: markerRow, error: markerErr } = await supabase
+        .from('pengaturan_sesi')
+        .select('id')
+        .eq('id', WA_H5_MIGRATION_ROW_ID)
+        .maybeSingle();
+
+      if (markerErr) {
+        if (isMissingSchemaError(markerErr)) {
+          await resetAllWaH5Status();
+          try {
+            localStorage.setItem(WA_H5_MIGRATION_KEY, 'done');
+          } catch {
+            // ignore
+          }
+          return true;
+        }
+        return false;
+      }
+
+      if (markerRow) {
+        try {
+          localStorage.setItem(WA_H5_MIGRATION_KEY, 'done');
+        } catch {
+          // ignore
+        }
+        return false;
+      }
+
+      // First device to open after the 2-session update: reset WA Info Sesi & migrate session config in DB
+      await resetAllWaH5Status();
+
+      const nowIso = new Date().toISOString();
+      const { data: defaultCfgRow } = await supabase
+        .from('pengaturan_sesi')
+        .select('config')
+        .eq('id', 'default')
+        .maybeSingle();
+
+      const active2Sessions =
+        Array.isArray(defaultCfgRow?.config) && defaultCfgRow.config.length === 2
+          ? (defaultCfgRow.config as SessionConfigItem[])
+          : DEFAULT_SESSION_CONFIG;
+
+      saveLocalSessionConfig(active2Sessions);
+
+      await supabase
+        .from('pengaturan_sesi')
+        .upsert({ id: 'default', config: active2Sessions, updated_at: nowIso }, { onConflict: 'id' });
+
+      // Update peserta.sesi labels in Supabase to match the new 2-session schedule
+      const { data: idRows } = await supabase.from('peserta').select('id');
+      if (idRows && idRows.length > 0) {
+        for (const session of active2Sessions) {
+          const ids = (idRows as { id: string }[])
+            .filter((r) => resolveParticipantSession({ id: r.id }, active2Sessions).id === session.id)
+            .map((r) => r.id);
+          if (ids.length > 0) {
+            await supabase
+              .from('peserta')
+              .update({ sesi: formatSessionLabel(session), updated_at: nowIso })
+              .in('id', ids);
+          }
+        }
+      }
+
+      await supabase
+        .from('pengaturan_sesi')
+        .upsert(
+          { id: WA_H5_MIGRATION_ROW_ID, config: { resetAt: nowIso }, updated_at: nowIso },
+          { onConflict: 'id' }
+        );
+
+      try {
+        localStorage.setItem(WA_H5_MIGRATION_KEY, 'done');
+      } catch {
+        // ignore
+      }
+
+      return true;
+    } catch {
+      return false;
+    } finally {
+      migrationPromise = null;
+    }
+  })();
+
+  return migrationPromise;
 }
 
 /**

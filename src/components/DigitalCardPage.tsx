@@ -329,7 +329,7 @@ export function DigitalCardPage({ participantId }: DigitalCardPageProps) {
                   <Clock className="mt-0.5 h-4 w-4 shrink-0 text-[#0F5132]" />
                   <div>
                     <span className="text-[#64748B]">Waktu: </span>
-                    <span className="font-bold text-[#0F172A]">08.00 – 17.00 WIB (Selesai)</span>
+                    <span className="font-bold text-[#0F172A]">07.00 – 12.00 WIB (Selesai)</span>
                   </div>
                 </div>
                 <div className="flex items-start gap-2.5">

@@ -21,12 +21,14 @@ import {
   Users,
 } from 'lucide-react';
 import {
+  ensureWaH5BroadcastResetOnce,
   fetchGiftPickups,
   fetchParticipants,
   fetchSessionConfig,
   getLocalGiftPickups,
   getLocalSessionConfig,
   isSupabaseEnabled,
+  resetAllWaH5Status,
   saveSessionConfigAndSyncPeserta,
   subscribeGiftPickupsRealtime,
   subscribePesertaRealtime,
@@ -126,6 +128,7 @@ export function DashboardPage() {
         setError(null);
       }
       try {
+        await ensureWaH5BroadcastResetOnce();
         const [list, sessionRes, giftRes] = await Promise.all([
           fetchParticipants(),
           fetchSessionConfig(),
@@ -299,6 +302,15 @@ ${quotedIds ? `\ndelete from public.peserta where id in (${quotedIds});` : ''}`;
     },
     [participants]
   );
+
+  const handleResetAllWaH5 = useCallback(async () => {
+    await resetAllWaH5Status();
+    setParticipants((prev) => {
+      const next = prev.map((item) => ({ ...item, statusWaH5: 'Belum Dikirim' }));
+      setCachedParticipants(next);
+      return next;
+    });
+  }, []);
 
   const handleUpdateLocalParticipant = useCallback((id: string, patch: Partial<Participant>) => {
     setParticipants((prev) => {
@@ -731,6 +743,7 @@ ${quotedIds ? `\ndelete from public.peserta where id in (${quotedIds});` : ''}`;
               sessionConfig={sessionConfig}
               sessionDbReady={sessionDbReady}
               onSaveSessionConfig={handleSaveSessionConfig}
+              onResetAllWaH5={handleResetAllWaH5}
               onUpdateLocalParticipant={handleUpdateLocalParticipant}
             />
           )}

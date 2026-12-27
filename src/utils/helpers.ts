@@ -234,17 +234,19 @@ Yth. Bapak/Ibu Wali dari ananda *${peserta.namaAnak}*,
 Alhamdulillah, pendaftaran putra Bapak/Ibu sebagai peserta *Khitan Massal 2026* telah kami terima dan terkonfirmasi.
 
 📅 *Hari/Tanggal:* Senin, 28 Desember 2026
-⏰ *Waktu:* 08.00 – 17.00 WIB (Selesai)
+⏰ *Waktu:* 07.00 – 12.00 WIB (Selesai)
 📍 *Lokasi:* Pesantren Islam Internasional Al-Andalus Putri
 🆔 *ID Peserta:* ${peserta.id}
 
 Silakan buka dan simpan *Kartu Kedatangan Digital* ananda melalui tautan berikut untuk ditunjukkan saat registrasi ulang di Hari H (pengambilan nomor urut):
 👉 ${origin}/?id=${peserta.id}
 
-*Catatan Persiapan:*
-- Mohon ananda sudah sarapan sebelum datang.
-- Mengenakan sarung atau celana yang longgar.
-- Menunjukkan Kartu Kedatangan (bisa lewat HP atau dicetak) di meja registrasi.
+*Catatan Persiapan & Tata Tertib:*
+- Mohon ananda sudah sarapan sebelum datang dan mengenakan sarung atau celana yang longgar.
+- Setibanya di lokasi, harap langsung menuju *meja registrasi* dengan menunjukkan Kartu Kedatangan (lewat HP atau dicetak) untuk mengambil nomor urut & arahan panitia.
+- Nomor urut antrean & tindakan ditentukan di meja registrasi sesuai urutan kehadiran di lokasi.
+- Disarankan membawa *payung* sebagai antisipasi apabila turun hujan.
+- Keluarga/pendamping dimohon mengenakan *pakaian yang sopan* (bagi pendamping perempuan mengenakan *hijab/kerudung*) serta *tidak merokok* di lingkungan pesantren.
 
 Wassalamu'alaikum warahmatullahi wabarakatuh.
 *Panitia Khitan Massal 2026*
@@ -280,10 +282,8 @@ export function formatUsia(usia?: string | number | null): string {
 }
 
 export const DEFAULT_SESSION_CONFIG: SessionConfigItem[] = [
-  { id: 1, nama: 'Sesi 1', jam: '08.00 – 10.00 WIB', minUrutDaftar: 1, maxUrutDaftar: 14 },
-  { id: 2, nama: 'Sesi 2', jam: '10.00 – 12.00 WIB', minUrutDaftar: 15, maxUrutDaftar: 28 },
-  { id: 3, nama: 'Sesi 3', jam: '13.00 – 15.00 WIB', minUrutDaftar: 29, maxUrutDaftar: 41 },
-  { id: 4, nama: 'Sesi 4', jam: '15.00 – 17.00 WIB', minUrutDaftar: 42, maxUrutDaftar: null },
+  { id: 1, nama: 'Sesi 1', jam: '07.00 – 09.30 WIB', minUrutDaftar: 1, maxUrutDaftar: 60 },
+  { id: 2, nama: 'Sesi 2', jam: '09.30 – 12.00 WIB', minUrutDaftar: 61, maxUrutDaftar: null },
 ];
 
 export function parseRegistrationNumber(id: string): number {
@@ -296,14 +296,14 @@ export function formatSessionLabel(session: SessionConfigItem): string {
 }
 
 /**
- * Resolves which session (1–4) a participant belongs to based on registration ID number (KHT-001 -> 1).
- * Falls back gracefully to Sesi 4 for newer registration numbers beyond configured bounds.
+ * Resolves which session (1–2) a participant belongs to based on registration ID number (KHT-001 -> 1).
+ * Falls back gracefully to Sesi 2 for newer registration numbers beyond configured bounds.
  */
 export function resolveParticipantSession(
   participant: Pick<Participant, 'id'>,
   sessions: SessionConfigItem[]
 ): SessionConfigItem {
-  const safeSessions = sessions.length === 4 ? sessions : DEFAULT_SESSION_CONFIG;
+  const safeSessions = sessions.length === 2 ? sessions : DEFAULT_SESSION_CONFIG;
   const regNum = parseRegistrationNumber(participant.id);
 
   if (regNum !== Number.MAX_SAFE_INTEGER) {
@@ -319,7 +319,7 @@ export function resolveParticipantSession(
 }
 
 /**
- * Splits all participants evenly across 4 sessions by ascending registration ID order,
+ * Splits all participants evenly across 2 sessions by ascending registration ID order,
  * preserving each session's configured jam.
  */
 export function buildBalancedSessionConfig(
@@ -332,41 +332,41 @@ export function buildBalancedSessionConfig(
     .sort((a, b) => a - b);
 
   const times =
-    currentConfig.length === 4
+    currentConfig.length === 2
       ? currentConfig.map((c) => c.jam)
       : DEFAULT_SESSION_CONFIG.map((c) => c.jam);
 
-  if (sortedNums.length < 4) {
+  if (sortedNums.length < 2) {
     return DEFAULT_SESSION_CONFIG.map((item, idx) => ({
       ...item,
       jam: times[idx] || item.jam,
     }));
   }
 
-  const total = sortedNums.length;
-  const baseSize = Math.floor(total / 4);
-  const remainder = total % 4;
-  const sizes = [0, 1, 2, 3].map((i) => baseSize + (i < remainder ? 1 : 0));
-
-  const end1 = sortedNums[sizes[0] - 1];
-  const start2 = sortedNums[sizes[0]];
-  const end2 = sortedNums[sizes[0] + sizes[1] - 1];
-  const start3 = sortedNums[sizes[0] + sizes[1]];
-  const end3 = sortedNums[sizes[0] + sizes[1] + sizes[2] - 1];
-  const start4 = sortedNums[sizes[0] + sizes[1] + sizes[2]];
+  const splitIndex = Math.ceil(sortedNums.length / 2);
+  const end1 = sortedNums[splitIndex - 1];
+  const start2 = sortedNums[splitIndex];
 
   return [
     { id: 1, nama: 'Sesi 1', jam: times[0], minUrutDaftar: sortedNums[0], maxUrutDaftar: end1 },
-    { id: 2, nama: 'Sesi 2', jam: times[1], minUrutDaftar: start2, maxUrutDaftar: end2 },
-    { id: 3, nama: 'Sesi 3', jam: times[2], minUrutDaftar: start3, maxUrutDaftar: end3 },
-    { id: 4, nama: 'Sesi 4', jam: times[3], minUrutDaftar: start4, maxUrutDaftar: null },
+    { id: 2, nama: 'Sesi 2', jam: times[1], minUrutDaftar: start2, maxUrutDaftar: null },
   ];
 }
 
-/** Returns start hour (e.g. 13 from "13.00 – 15.00 WIB") for early-arrival helper notice at Check-in. */
+/** Returns start hour (e.g. 7 from "07.00 – 09.30 WIB") for early-arrival helper notice at Check-in. */
 export function getSessionStartHour(session: SessionConfigItem): number | null {
   const match = session.jam.match(/(\d{1,2})[.:]\d{2}/);
   return match ? parseInt(match[1], 10) : null;
+}
+
+/** Returns start time in minutes from midnight (e.g. 570 for "09.30") for accurate Check-in timing notices. */
+export function getSessionStartMinutes(session: SessionConfigItem): number | null {
+  const match = session.jam.match(/(\d{1,2})[.:](\d{2})/);
+  if (!match) return null;
+  const hour = parseInt(match[1], 10);
+  const minute = parseInt(match[2], 10);
+  if (!Number.isFinite(hour) || !Number.isFinite(minute)) return null;
+  return hour * 60 + minute;
 }
 
 export function buildWhatsappH5Url(
@@ -379,25 +379,29 @@ export function buildWhatsappH5Url(
 
 Yth. Bapak/Ibu Wali dari ananda *${peserta.namaAnak}*,
 
-Berikut kami sampaikan informasi jadwal kedatangan ananda untuk acara *Khitan Massal 2026* yang InsyaAllah akan dilaksanakan pada:
+Mohon perhatian, terdapat *pembaruan jadwal kedatangan (waktu pelaksanaan dimajukan)* untuk acara *Khitan Massal 2026*:
 📅 *Hari/Tanggal:* Senin, 28 Desember 2026
 📍 *Lokasi:* Pesantren Islam Internasional Al-Andalus Putri
 
-Agar proses khitan berjalan tertib, nyaman, dan ananda tidak menunggu terlalu lama di ruang tunggu, ananda terjadwal pada:
-
-🗓️ *Jadwal Sesi Ananda:* *${session.nama}*
+🗓️ *Jadwal Sesi Terbaru:* *${session.nama}*
 ⏰ *Waktu Hadir:* *${session.jam}*
 🆔 *ID Peserta:* ${peserta.id}
 
-Mohon ananda hadir *15–30 menit sebelum jam sesi* tersebut dimulai (tidak perlu datang terlalu pagi bagi peserta sesi siang/sore).
+Mohon ananda hadir *15–30 menit sebelum jam sesi* dimulai agar proses berjalan tertib dan lancar.
 
-*Pengingat Persiapan:*
-- Pastikan ananda sudah sarapan sebelum berangkat.
-- Mengenakan sarung atau celana yang longgar.
-- Menunjukkan QR Code pada *Kartu Kedatangan Digital* di meja registrasi:
+📌 *Alur Kedatangan & Nomor Antrean:*
+Setibanya di lokasi, Bapak/Ibu dimohon *langsung menuju meja registrasi* untuk mengambil nomor urut antrean dan mendapatkan arahan petugas (dengan menunjukkan QR Code pada *Kartu Kedatangan Digital* di bawah). Nomor antrean & urutan tindakan ditentukan *berdasarkan urutan kehadiran di meja registrasi* (yang hadir dan registrasi lebih awal akan dilayani lebih dahulu).
+
+*Persiapan & Tata Tertib di Lingkungan Pesantren:*
+- Pastikan ananda sudah sarapan sebelum berangkat dan mengenakan sarung atau celana yang longgar.
+- Mengingat cuaca yang tidak menentu, disarankan membawa *payung* sebagai antisipasi apabila turun hujan.
+- Bapak/Ibu dan keluarga dimohon mengenakan *pakaian yang sopan dan rapi* (bagi pendamping perempuan dimohon mengenakan *hijab/kerudung*).
+- Dimohon dengan hormat untuk *tidak merokok* selama berada di area pesantren demi kenyamanan bersama dan kesehatan anak-anak.
+
+🔗 *Kartu Kedatangan Digital Ananda:*
 👉 ${origin}/?id=${peserta.id}
 
-Semoga Allah mudahkan dan berkahi acara khitan ananda. Terima kasih atas kerja samanya.
+Semoga Allah mudahkan dan berkahi acara khitan ananda. Terima kasih atas perhatian dan kerja samanya.
 
 Wassalamu'alaikum warahmatullahi wabarakatuh.
 *Panitia Khitan Massal 2026*

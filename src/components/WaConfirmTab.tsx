@@ -8,6 +8,7 @@ import {
   ExternalLink,
   Loader2,
   MessageCircle,
+  RotateCcw,
   Save,
   Search,
   SlidersHorizontal,
@@ -35,6 +36,7 @@ interface WaConfirmTabProps {
   onSaveSessionConfig: (
     nextConfig: SessionConfigItem[]
   ) => Promise<{ savedToDb: boolean; sqlNeeded: boolean }>;
+  onResetAllWaH5?: () => Promise<void>;
   onUpdateLocalParticipant: (id: string, patch: Partial<Participant>) => void;
 }
 
@@ -67,6 +69,7 @@ export function WaConfirmTab({
   sessionConfig,
   sessionDbReady,
   onSaveSessionConfig,
+  onResetAllWaH5,
   onUpdateLocalParticipant,
 }: WaConfirmTabProps) {
   const { showToast } = useToast();
@@ -76,6 +79,8 @@ export function WaConfirmTab({
   const [sessionFilter, setSessionFilter] = useState<SessionFilter>('semua');
   const [sendingId, setSendingId] = useState<string | null>(null);
   const [resendTarget, setResendTarget] = useState<Participant | null>(null);
+  const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
+  const [resettingWaH5, setResettingWaH5] = useState(false);
 
   // Editable session schedule draft for H-5 setup
   const [draftSessions, setDraftSessions] = useState<SessionConfigItem[]>(sessionConfig);
@@ -98,10 +103,10 @@ export function WaConfirmTab({
   }, [participants, activeSessions]);
 
   const sessionCounts = useMemo(() => {
-    const map: Record<SessionId, number> = { 1: 0, 2: 0, 3: 0, 4: 0 };
+    const map: Record<SessionId, number> = { 1: 0, 2: 0 };
     for (const p of participants) {
       const s = participantSessionMap.get(p.id);
-      if (s) map[s.id]++;
+      if (s && s.id in map) map[s.id]++;
     }
     return map;
   }, [participants, participantSessionMap]);
@@ -184,7 +189,7 @@ export function WaConfirmTab({
       showToast({
         type: 'info',
         title: 'Salin dari file supabase_schema.sql',
-        message: 'Jalankan bagian Pembaruan Pengaturan 4 Sesi di SQL Editor Supabase.',
+        message: 'Jalankan bagian Pembaruan Pengaturan 2 Sesi di SQL Editor Supabase.',
       });
     }
   };
@@ -194,8 +199,8 @@ export function WaConfirmTab({
     setDraftSessions(balanced);
     showToast({
       type: 'success',
-      title: 'Pembagian 4 Sesi diratakan otomatis',
-      message: `${participants.length} peserta dibagi merata per urutan ID. Klik "Simpan ke Database" untuk mengunci jadwal.`,
+      title: 'Pembagian 2 Sesi diratakan otomatis',
+      message: `${participants.length} peserta dibagi merata per urutan ID. Klik "Simpan Sesi" untuk mengunci jadwal.`,
     });
   };
 
@@ -209,13 +214,13 @@ export function WaConfirmTab({
           type: 'info',
           title: 'Tersimpan di browser (Perlu update SQL database)',
           message:
-            'Jadwal 4 sesi sudah aktif di perangkat ini. Untuk simpan ke database Supabase lintas HP, jalankan skrip SQL pembaruan.',
+            'Jadwal 2 sesi sudah aktif di perangkat ini. Untuk simpan ke database Supabase lintas HP, jalankan skrip SQL pembaruan.',
         });
       } else {
         showToast({
           type: 'success',
-          title: 'Pengaturan 4 Sesi tersimpan ke Database',
-          message: `Jadwal Sesi 1–4 berhasil diterapkan untuk seluruh ${participants.length} peserta.`,
+          title: 'Pengaturan 2 Sesi tersimpan ke Database',
+          message: `Jadwal Sesi 1–2 berhasil diterapkan untuk seluruh ${participants.length} peserta.`,
         });
       }
     } catch (err) {
@@ -226,6 +231,29 @@ export function WaConfirmTab({
       });
     } finally {
       setSavingSessions(false);
+    }
+  };
+
+  const handleConfirmResetWaH5 = async () => {
+    if (!onResetAllWaH5 || resettingWaH5) return;
+    setResettingWaH5(true);
+    try {
+      await onResetAllWaH5();
+      setResetConfirmOpen(false);
+      setFilter('semua');
+      showToast({
+        type: 'success',
+        title: 'Status WA Info Sesi direset',
+        message: 'Seluruh status peserta dikembalikan ke Belum Dikirim dan siap dikirim ulang.',
+      });
+    } catch (err) {
+      showToast({
+        type: 'error',
+        title: 'Gagal mereset status WA Info Sesi',
+        message: err instanceof Error ? err.message : 'Periksa koneksi internet lalu coba lagi.',
+      });
+    } finally {
+      setResettingWaH5(false);
     }
   };
 
@@ -367,11 +395,24 @@ export function WaConfirmTab({
                 <SlidersHorizontal className="h-4 w-4" />
               </div>
               <h2 className="text-sm font-extrabold text-[#004D40]">
-                Atur 4 Sesi Penanganan
+                Atur 2 Sesi Penanganan
               </h2>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
+              {onResetAllWaH5 && (
+                <button
+                  type="button"
+                  onClick={() => setResetConfirmOpen(true)}
+                  disabled={resettingWaH5 || counts.terkirim === 0}
+                  title="Kembalikan seluruh status WA Info Sesi menjadi Belum Dikirim"
+                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-700 transition-colors hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-45 whitespace-nowrap"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  Reset Status Kirim
+                </button>
+              )}
+
               <button
                 type="button"
                 onClick={handleAutoBalanceSessions}
@@ -427,7 +468,7 @@ export function WaConfirmTab({
           )}
 
           {showSessionEditor && (
-            <div className="mt-3.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="mt-3.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               {draftSessions.map((s) => (
                 <div
                   key={s.id}
@@ -533,7 +574,7 @@ export function WaConfirmTab({
           </div>
         </div>
 
-        {/* Filter by Session 1–4 */}
+        {/* Filter by Session 1–2 */}
         <div className="flex items-center gap-1.5 overflow-x-auto border-t border-slate-100 pt-2.5">
           <span className="shrink-0 text-[11px] font-bold text-slate-400 uppercase">Filter Sesi:</span>
           <button
@@ -825,6 +866,18 @@ export function WaConfirmTab({
         onConfirm={() => {
           if (resendTarget) executeSendWa(resendTarget);
         }}
+      />
+
+      {/* Confirmation Modal for Bulk Reset of WA Info Sesi Status */}
+      <ConfirmModal
+        open={resetConfirmOpen}
+        title="Reset Semua Status WA Info Sesi?"
+        description="Seluruh status WA Info Sesi peserta akan dikembalikan ke Belum Dikirim agar panitia dapat mengirim ulang pembaruan jadwal (Sesi 1: 07.00 & Sesi 2: 09.30 WIB) tanpa ada yang terlewat."
+        confirmLabel="Ya, Reset Status Kirim"
+        variant="danger"
+        loading={resettingWaH5}
+        onCancel={() => setResetConfirmOpen(false)}
+        onConfirm={handleConfirmResetWaH5}
       />
     </div>
   );
