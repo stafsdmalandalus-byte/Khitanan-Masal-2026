@@ -14,10 +14,11 @@ type SignageId =
   | 'toilet-female-right'
   | 'toilet-male-right'
   | 'gift-photobooth'
-  | 'toilet-general-right';
+  | 'toilet-general-right'
+  | 'toilet-male-female-right';
 
 type Orientation = 'landscape' | 'portrait';
-type IconKind = 'female' | 'male' | 'gift-photo' | 'none';
+type IconKind = 'female' | 'male' | 'male-female' | 'gift-photo' | 'none';
 type ArrowDir = 'left' | 'right' | 'none';
 
 interface SignageItem {
@@ -91,6 +92,18 @@ const SIGNAGE_ITEMS: SignageItem[] = [
     badgeBg: '#F8FAFC',
     badgeBorder: '#CBD5E1',
     iconKind: 'none',
+    arrow: 'right',
+    footerBannerText: 'ARAH KE KANAN',
+  },
+  {
+    id: 'toilet-male-female-right',
+    shortLabel: '6. Toilet (L & P) →',
+    title: 'TOILET LAKI-LAKI & PEREMPUAN',
+    subtitle: 'AREA TOILET PRIA & WANITA',
+    accentColor: '#004D40',
+    badgeBg: '#F8FAFC',
+    badgeBorder: '#CBD5E1',
+    iconKind: 'male-female',
     arrow: 'right',
     footerBannerText: 'ARAH KE KANAN',
   },
@@ -171,6 +184,9 @@ function buildSignSvgHtml(kind: IconKind): string {
   }
   if (kind === 'male') {
     return `<svg viewBox="0 0 64 96" fill="#0369A1" class="pict-single">${malePath}</svg>`;
+  }
+  if (kind === 'male-female') {
+    return `<div class="pict-dual"><svg viewBox="0 0 64 96" fill="#0369A1" class="pict-single">${malePath}</svg><span class="pict-divider"></span><svg viewBox="0 0 64 96" fill="#BE185D" class="pict-single">${femalePath}</svg></div>`;
   }
   return `<svg viewBox="0 0 180 86" fill="none" class="pict-gift">
     <g transform="translate(8, 6)">
@@ -278,7 +294,7 @@ export function SignagePrintModal({ open, onClose }: SignagePrintModalProps) {
                 : `<span class="banner-text">${escapeHtml(sign.footerBannerText)}</span>`;
 
           const titleClass =
-            sign.id === 'gift-photobooth'
+            sign.id === 'gift-photobooth' || sign.id === 'toilet-male-female-right'
               ? 'sign-title sign-title-long'
               : sign.iconKind === 'none'
                 ? 'sign-title sign-title-jumbo'
@@ -356,6 +372,8 @@ export function SignagePrintModal({ open, onClose }: SignagePrintModalProps) {
   .poster-main { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 18px 28px; text-align: center; gap: ${isLandscape ? '14px' : '22px'}; }
   .pict-badge { display: inline-flex; align-items: center; justify-content: center; padding: ${isLandscape ? '18px 34px' : '24px 42px'}; border-radius: 24px; border: 3px solid; }
   .pict-single { height: ${isLandscape ? '125px' : '165px'}; width: auto; display: block; }
+  .pict-dual { display: flex; align-items: center; justify-content: center; gap: ${isLandscape ? '24px' : '28px'}; }
+  .pict-divider { width: 3px; height: ${isLandscape ? '100px' : '132px'}; border-radius: 999px; background: #CBD5E1; flex-shrink: 0; }
   .pict-gift { height: ${isLandscape ? '120px' : '150px'}; width: auto; display: block; }
   .sign-title { margin: 0; font-size: ${titleFont}; line-height: 1.08; font-weight: 900; letter-spacing: 0.02em; text-transform: uppercase; max-width: 94%; }
   .sign-title-long { font-size: ${titleLongFont}; line-height: 1.18; }
@@ -471,7 +489,7 @@ export function SignagePrintModal({ open, onClose }: SignagePrintModalProps) {
                   : 'border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
               }`}
             >
-              Semua (5)
+              Semua ({SIGNAGE_ITEMS.length})
             </button>
             {SIGNAGE_ITEMS.map((item) => (
               <button
@@ -612,6 +630,25 @@ export function SignagePrintModal({ open, onClose }: SignagePrintModalProps) {
                             }`}
                           />
                         )}
+                        {sign.iconKind === 'male-female' && (
+                          <div className="flex items-center justify-center gap-5 sm:gap-7">
+                            <MaleFigureSvg
+                              className={`w-auto text-[#0369A1] ${
+                                orientation === 'landscape' ? 'h-24 sm:h-28' : 'h-32 sm:h-40'
+                              }`}
+                            />
+                            <span
+                              className={`w-[3px] rounded-full bg-slate-300 ${
+                                orientation === 'landscape' ? 'h-20 sm:h-24' : 'h-28 sm:h-34'
+                              }`}
+                            />
+                            <FemaleFigureSvg
+                              className={`w-auto text-[#BE185D] ${
+                                orientation === 'landscape' ? 'h-24 sm:h-28' : 'h-32 sm:h-40'
+                              }`}
+                            />
+                          </div>
+                        )}
                         {sign.iconKind === 'gift-photo' && (
                           <GiftCameraSvg
                             className={`w-auto ${
@@ -628,7 +665,7 @@ export function SignagePrintModal({ open, onClose }: SignagePrintModalProps) {
                           ? orientation === 'landscape'
                             ? 'text-6xl leading-none tracking-[0.06em] sm:text-[110px]'
                             : 'text-5xl leading-none tracking-[0.06em] sm:text-[92px]'
-                          : sign.id === 'gift-photobooth'
+                          : sign.id === 'gift-photobooth' || sign.id === 'toilet-male-female-right'
                             ? orientation === 'landscape'
                               ? 'max-w-3xl text-xl leading-[1.08] tracking-wide sm:text-3xl'
                               : 'text-xl leading-[1.08] tracking-wide sm:text-[28px]'
