@@ -37,12 +37,14 @@ import {
 import type { GiftPickupMap, GiftPickupRecord, Participant, SessionConfigItem } from '../types';
 import { getCachedParticipants, setCachedParticipants } from '../utils/cache';
 import {
+  LOGO_NUR_HIDAYAH,
   exportParticipantsCsv,
   formatSessionLabel,
   isCheckedIn,
   isWaSent,
   resolveParticipantSession,
 } from '../utils/helpers';
+import { getCompactPrintLogo } from '../utils/printLogos';
 import { CheckinTab } from './CheckinTab';
 import { ConsentPrintModal } from './ConsentPrintModal';
 import { GiftDistributionTab } from './GiftDistributionTab';
@@ -170,6 +172,7 @@ export function DashboardPage() {
 
   useEffect(() => {
     if (!authenticated) return;
+    getCompactPrintLogo(LOGO_NUR_HIDAYAH, 128).catch(() => {});
     loadData(participants.length > 0 ? 'silent' : 'initial');
 
     // Real-time push via Supabase when enabled + gentle background fallback poll

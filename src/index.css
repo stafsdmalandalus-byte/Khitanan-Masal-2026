@@ -197,6 +197,8 @@
 @media screen {
   .consent-sheet-page {
     width: 1140px;
+    content-visibility: auto;
+    contain-intrinsic-size: 1140px 760px;
   }
 
   .consent-two-up {
