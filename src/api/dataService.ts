@@ -2,6 +2,8 @@ import type {
   ActionStatus,
   CardData,
   CheckinResult,
+  GiftPickupMap,
+  GiftPickupRecord,
   MonitorStats,
   Participant,
   SessionConfigItem,
@@ -29,6 +31,9 @@ const SESSION_CONFIG_STORAGE_KEY = 'khitan_session_config_v1';
 const WA_H5_LOCAL_SENT_KEY = 'khitan_wa_h5_sent_v1';
 const ACTION_ROOMS_STORAGE_KEY = 'khitan_action_rooms_v1';
 const ACTION_ROOMS_CHANNEL = 'khitan-action-rooms-sync';
+const GIFT_PICKUPS_STORAGE_KEY = 'khitan_gift_pickups_v1';
+const GIFT_PICKUPS_CHANNEL = 'khitan-gift-pickups-sync';
+const GIFT_ROW_PREFIX = 'bingkisan_';
 
 export const DEFAULT_ACTION_ROOMS = 5;
 export const MIN_ACTION_ROOMS = 1;
@@ -964,10 +969,12 @@ export async function resetParticipantCheckin(id: string): Promise<{ ok: boolean
     if (error) {
       throw new Error(`Gagal mereset status peserta: ${error.message}`);
     }
+    setGiftPickupStatus(id, false).catch(() => {});
     return { ok: true };
   }
 
   await gasApi.updateTindakanStatus(id, 'Menunggu');
+  setGiftPickupStatus(id, false).catch(() => {});
   return { ok: true };
 }
 
@@ -1108,6 +1115,184 @@ export function subscribeRecallCallouts(
     .on('broadcast', { event: 'recall' }, (msg) => {
       handlePayload(msg.payload as RecallCalloutPayload);
     })
+    .subscribe();
+
+  return () => {
+    bc?.close();
+    client.removeChannel(channel).catch(() => {});
+  };
+}
+
+function getGiftNowWib(): string {
+  return new Intl.DateTimeFormat('id-ID', {
+    timeZone: 'Asia/Jakarta',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  })
+    .format(new Date())
+    .replace(/\./g, ':');
+}
+
+export function getLocalGiftPickups(): GiftPickupMap {
+  try {
+    const raw = localStorage.getItem(GIFT_PICKUPS_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      return parsed as GiftPickupMap;
+    }
+    return {};
+  } catch {
+    return {};
+  }
+}
+
+function saveLocalGiftPickups(map: GiftPickupMap): void {
+  try {
+    localStorage.setItem(GIFT_PICKUPS_STORAGE_KEY, JSON.stringify(map));
+  } catch {
+    // ignore storage limits
+  }
+}
+
+function parseGiftRecord(raw: unknown): GiftPickupRecord {
+  const obj = raw as { claimed?: unknown; jamAmbil?: unknown } | null | undefined;
+  return {
+    claimed: Boolean(obj?.claimed),
+    jamAmbil: typeof obj?.jamAmbil === 'string' ? obj.jamAmbil : '',
+  };
+}
+
+/**
+ * Loads gift pickup records from Supabase (`pengaturan_sesi` rows prefixed with `bingkisan_`)
+ * with instant localStorage fallback so it works with zero extra SQL migrations.
+ */
+export async function fetchGiftPickups(): Promise<GiftPickupMap> {
+  const localMap = getLocalGiftPickups();
+  if (!isSupabaseEnabled || !supabase) {
+    return localMap;
+  }
+
+  const { data, error } = await supabase
+    .from('pengaturan_sesi')
+    .select('id, config')
+    .like('id', `${GIFT_ROW_PREFIX}%`);
+
+  if (error) {
+    return localMap;
+  }
+
+  const nextMap: GiftPickupMap = {};
+  for (const row of (data ?? []) as { id: string; config: unknown }[]) {
+    if (!row.id?.startsWith(GIFT_ROW_PREFIX)) continue;
+    const participantId = row.id.slice(GIFT_ROW_PREFIX.length);
+    const parsed = parseGiftRecord(row.config);
+    if (parsed.claimed) {
+      nextMap[participantId] = parsed;
+    }
+  }
+
+  saveLocalGiftPickups(nextMap);
+  return nextMap;
+}
+
+/**
+ * Marks a participant's gift pickup status (`claimed = true/false`) and syncs across all open devices.
+ */
+export async function setGiftPickupStatus(
+  participantId: string,
+  claimed: boolean
+): Promise<GiftPickupRecord> {
+  const record: GiftPickupRecord = {
+    claimed,
+    jamAmbil: claimed ? getGiftNowWib() : '',
+  };
+
+  const currentMap = getLocalGiftPickups();
+  if (claimed) {
+    currentMap[participantId] = record;
+  } else {
+    delete currentMap[participantId];
+  }
+  saveLocalGiftPickups(currentMap);
+
+  if (typeof BroadcastChannel !== 'undefined') {
+    try {
+      const bc = new BroadcastChannel(GIFT_PICKUPS_CHANNEL);
+      bc.postMessage({ participantId, record });
+      bc.close();
+    } catch {
+      // ignore BroadcastChannel limits
+    }
+  }
+
+  if (isSupabaseEnabled && supabase) {
+    const { error } = await supabase.from('pengaturan_sesi').upsert(
+      {
+        id: `${GIFT_ROW_PREFIX}${participantId}`,
+        config: record,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: 'id' }
+    );
+
+    if (error && !isMissingSchemaError(error)) {
+      throw new Error(`Gagal menyimpan status bingkisan: ${error.message}`);
+    }
+  }
+
+  return record;
+}
+
+/**
+ * Subscribes to real-time gift pickup check-off changes across all committee devices.
+ */
+export function subscribeGiftPickupsRealtime(
+  onDelta: (participantId: string, record: GiftPickupRecord) => void
+): () => void {
+  let bc: BroadcastChannel | null = null;
+  if (typeof BroadcastChannel !== 'undefined') {
+    try {
+      bc = new BroadcastChannel(GIFT_PICKUPS_CHANNEL);
+      bc.onmessage = (event) => {
+        const msg = event.data as { participantId?: string; record?: GiftPickupRecord } | undefined;
+        if (msg?.participantId && msg.record) {
+          onDelta(msg.participantId, parseGiftRecord(msg.record));
+        }
+      };
+    } catch {
+      bc = null;
+    }
+  }
+
+  if (!isSupabaseEnabled || !supabase) {
+    return () => {
+      bc?.close();
+    };
+  }
+
+  const client = supabase;
+  const channel = client
+    .channel(`gift-pickups-live-${Math.random().toString(36).slice(2, 8)}`)
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'pengaturan_sesi' },
+      (payload) => {
+        const nextRow = payload.new as { id?: string; config?: unknown } | undefined;
+        if (!nextRow?.id?.startsWith(GIFT_ROW_PREFIX)) return;
+        const participantId = nextRow.id.slice(GIFT_ROW_PREFIX.length);
+        const parsed = parseGiftRecord(nextRow.config);
+        const map = getLocalGiftPickups();
+        if (parsed.claimed) {
+          map[participantId] = parsed;
+        } else {
+          delete map[participantId];
+        }
+        saveLocalGiftPickups(map);
+        onDelta(participantId, parsed);
+      }
+    )
     .subscribe();
 
   return () => {

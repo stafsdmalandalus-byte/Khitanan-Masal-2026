@@ -1,5 +1,6 @@
 import type {
   ActionStatus,
+  GiftPickupMap,
   MedicalCheckResult,
   MedicalWarningItem,
   Participant,
@@ -140,7 +141,8 @@ function escapeCsvCell(value: string): string {
 
 export function exportParticipantsCsv(
   participants: Participant[],
-  sessions: SessionConfigItem[] = DEFAULT_SESSION_CONFIG
+  sessions: SessionConfigItem[] = DEFAULT_SESSION_CONFIG,
+  giftPickups: GiftPickupMap = {}
 ): void {
   const headers = [
     'ID Peserta',
@@ -157,6 +159,7 @@ export function exportParticipantsCsv(
     'No. Urut',
     'Jam Datang',
     'Status Tindakan',
+    'Status Bingkisan',
     'Berat Badan',
     'Tinggi Badan',
     'Alergi',
@@ -168,6 +171,14 @@ export function exportParticipantsCsv(
   const rows = participants.map((p) => {
     const med = checkMedicalWarnings(p);
     const session = resolveParticipantSession(p, sessions);
+    const gift = giftPickups[p.id];
+    const giftLabel = gift?.claimed
+      ? gift.jamAmbil
+        ? `Sudah Ambil (${gift.jamAmbil} WIB)`
+        : 'Sudah Ambil'
+      : isCheckedIn(p.statusKehadiran) && p.statusTindakan === 'Selesai'
+        ? 'Siap Ambil'
+        : 'Belum';
     return [
       p.id,
       p.namaAnak,
@@ -183,6 +194,7 @@ export function exportParticipantsCsv(
       formatQueueNumber(p.noUrut),
       p.jamDatang || '-',
       isCheckedIn(p.statusKehadiran) ? p.statusTindakan : '-',
+      giftLabel,
       p.beratBadan || '-',
       p.tinggiBadan || '-',
       p.alergi || '-',

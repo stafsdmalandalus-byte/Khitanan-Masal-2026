@@ -6,6 +6,7 @@ import {
   CloudDownload,
   Copy,
   Download,
+  Gift,
   Loader2,
   LogOut,
   Menu,
@@ -20,15 +21,18 @@ import {
   Users,
 } from 'lucide-react';
 import {
+  fetchGiftPickups,
   fetchParticipants,
   fetchSessionConfig,
+  getLocalGiftPickups,
   getLocalSessionConfig,
   isSupabaseEnabled,
   saveSessionConfigAndSyncPeserta,
+  subscribeGiftPickupsRealtime,
   subscribePesertaRealtime,
   syncSheetsToSupabase,
 } from '../api/dataService';
-import type { Participant, SessionConfigItem } from '../types';
+import type { GiftPickupMap, GiftPickupRecord, Participant, SessionConfigItem } from '../types';
 import { getCachedParticipants, setCachedParticipants } from '../utils/cache';
 import {
   exportParticipantsCsv,
@@ -39,6 +43,7 @@ import {
 } from '../utils/helpers';
 import { CheckinTab } from './CheckinTab';
 import { ConsentPrintModal } from './ConsentPrintModal';
+import { GiftDistributionTab } from './GiftDistributionTab';
 import { AllLogosStrip, InstitutionLogo } from './InstitutionLogo';
 import { MedicalControlTab } from './MedicalControlTab';
 import { ADMIN_SESSION_KEY, PinLogin } from './PinLogin';
@@ -48,7 +53,7 @@ import { SignagePrintModal } from './SignagePrintModal';
 import { useToast } from './ToastProvider';
 import { WaConfirmTab } from './WaConfirmTab';
 
-type DashboardTab = 'wa' | 'checkin' | 'medical';
+type DashboardTab = 'wa' | 'checkin' | 'medical' | 'gift';
 
 export function DashboardPage() {
   const { showToast } = useToast();
@@ -67,6 +72,7 @@ export function DashboardPage() {
   const [sessionConfig, setSessionConfig] = useState<SessionConfigItem[]>(
     () => getLocalSessionConfig()
   );
+  const [giftPickups, setGiftPickups] = useState<GiftPickupMap>(() => getLocalGiftPickups());
   const [sessionDbReady, setSessionDbReady] = useState<boolean>(true);
   const [loading, setLoading] = useState<boolean>(() => getCachedParticipants() === null);
   const [refreshing, setRefreshing] = useState(false);
@@ -120,13 +126,15 @@ export function DashboardPage() {
         setError(null);
       }
       try {
-        const [list, sessionRes] = await Promise.all([
+        const [list, sessionRes, giftRes] = await Promise.all([
           fetchParticipants(),
           fetchSessionConfig(),
+          fetchGiftPickups(),
         ]);
         setParticipants(list);
         setSessionConfig(sessionRes.config);
         setSessionDbReady(sessionRes.dbSchemaReady);
+        setGiftPickups(giftRes);
         setLastSyncedAt(formatNowWib());
         setError(null);
         if (mode === 'manual') {
@@ -166,6 +174,18 @@ export function DashboardPage() {
       loadData('silent');
     });
 
+    const unsubscribeGifts = subscribeGiftPickupsRealtime((participantId, record) => {
+      setGiftPickups((prev) => {
+        if (!record.claimed) {
+          if (!(participantId in prev)) return prev;
+          const next = { ...prev };
+          delete next[participantId];
+          return next;
+        }
+        return { ...prev, [participantId]: record };
+      });
+    });
+
     const pollMs = isSupabaseEnabled ? 30000 : 15000;
     const interval = window.setInterval(() => {
       if (document.visibilityState === 'visible') {
@@ -175,6 +195,7 @@ export function DashboardPage() {
 
     return () => {
       unsubscribe();
+      unsubscribeGifts();
       window.clearInterval(interval);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -253,7 +274,7 @@ ${quotedIds ? `\ndelete from public.peserta where id in (${quotedIds});` : ''}`;
       });
       return;
     }
-    exportParticipantsCsv(participants, sessionConfig);
+    exportParticipantsCsv(participants, sessionConfig, giftPickups);
     showToast({
       type: 'success',
       title: 'Rekap CSV berhasil diunduh',
@@ -287,6 +308,18 @@ ${quotedIds ? `\ndelete from public.peserta where id in (${quotedIds});` : ''}`;
     });
   }, []);
 
+  const handleUpdateLocalGiftPickup = useCallback((id: string, record: GiftPickupRecord) => {
+    setGiftPickups((prev) => {
+      if (!record.claimed) {
+        if (!(id in prev)) return prev;
+        const next = { ...prev };
+        delete next[id];
+        return next;
+      }
+      return { ...prev, [id]: record };
+    });
+  }, []);
+
   const handleLogout = () => {
     sessionStorage.removeItem(ADMIN_SESSION_KEY);
     setAuthenticated(false);
@@ -296,12 +329,18 @@ ${quotedIds ? `\ndelete from public.peserta where id in (${quotedIds});` : ''}`;
     let waSent = 0;
     let hadir = 0;
     let selesai = 0;
+    let siapBingkisan = 0;
 
     for (const p of participants) {
       if (isWaSent(p.statusWa)) waSent++;
       if (isCheckedIn(p.statusKehadiran)) {
         hadir++;
-        if (p.statusTindakan === 'Selesai') selesai++;
+        if (p.statusTindakan === 'Selesai') {
+          selesai++;
+          if (!giftPickups[p.id]?.claimed) {
+            siapBingkisan++;
+          }
+        }
       }
     }
 
@@ -310,8 +349,9 @@ ${quotedIds ? `\ndelete from public.peserta where id in (${quotedIds});` : ''}`;
       waSent,
       hadir,
       selesai,
+      siapBingkisan,
     };
-  }, [participants]);
+  }, [participants, giftPickups]);
 
   if (!authenticated) {
     return <PinLogin onSuccess={() => setAuthenticated(true)} />;
@@ -620,10 +660,10 @@ ${quotedIds ? `\ndelete from public.peserta where id in (${quotedIds});` : ''}`;
           </div>
         </section>
 
-        {/* 3 Main Navigation Tabs */}
+        {/* 4 Main Navigation Tabs */}
         <nav
           aria-label="Navigasi Panitia"
-          className="grid grid-cols-1 gap-1.5 rounded-2xl border border-slate-200 bg-white p-1.5 sm:grid-cols-3"
+          className="grid grid-cols-1 gap-1.5 rounded-2xl border border-slate-200 bg-white p-1.5 sm:grid-cols-2 lg:grid-cols-4"
         >
           {(
             [
@@ -631,16 +671,25 @@ ${quotedIds ? `\ndelete from public.peserta where id in (${quotedIds});` : ''}`;
                 id: 'wa',
                 label: 'Kirim WA Konfirmasi',
                 icon: MessageCircle,
+                badge: 0,
               },
               {
                 id: 'checkin',
                 label: 'Registrasi Hari H (Check-in)',
                 icon: QrCode,
+                badge: 0,
               },
               {
                 id: 'medical',
                 label: 'Kontrol Tindakan Medis',
                 icon: Stethoscope,
+                badge: 0,
+              },
+              {
+                id: 'gift',
+                label: 'Pembagian Bingkisan',
+                icon: Gift,
+                badge: kpi.siapBingkisan,
               },
             ] as const
           ).map((tab) => {
@@ -659,6 +708,15 @@ ${quotedIds ? `\ndelete from public.peserta where id in (${quotedIds});` : ''}`;
               >
                 <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-[#F2C200]' : 'text-slate-400'}`} />
                 <span className="truncate">{tab.label}</span>
+                {tab.badge > 0 && (
+                  <span
+                    className={`rounded-md px-1.5 py-0.5 font-mono text-[11px] font-extrabold tabular-nums ${
+                      active ? 'bg-[#F2C200] text-[#004D40]' : 'bg-emerald-100 text-[#064E3B]'
+                    }`}
+                  >
+                    {tab.badge}
+                  </span>
+                )}
               </button>
             );
           })}
@@ -692,6 +750,16 @@ ${quotedIds ? `\ndelete from public.peserta where id in (${quotedIds});` : ''}`;
               loading={loading}
               sessionConfig={sessionConfig}
               onUpdateLocalParticipant={handleUpdateLocalParticipant}
+            />
+          )}
+
+          {activeTab === 'gift' && (
+            <GiftDistributionTab
+              participants={participants}
+              loading={loading}
+              sessionConfig={sessionConfig}
+              giftPickups={giftPickups}
+              onUpdateLocalGiftPickup={handleUpdateLocalGiftPickup}
             />
           )}
         </section>

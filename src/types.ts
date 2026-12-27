@@ -73,3 +73,10 @@ export interface MedicalCheckResult {
   hasWarning: boolean;
   items: MedicalWarningItem[];
 }
+
+export interface GiftPickupRecord {
+  claimed: boolean;
+  jamAmbil: string;
+}
+
+export type GiftPickupMap = Record<string, GiftPickupRecord>;

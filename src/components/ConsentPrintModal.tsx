@@ -291,7 +291,7 @@ export function ConsentPrintModal({
 
   const [scope, setScope] = useState<PrintScope>('single');
   const [selectedSingleId, setSelectedSingleId] = useState<string>('');
-  const [pemberiInformasi, setPemberiInformasi] = useState('');
+  const [pemberiInformasi, setPemberiInformasi] = useState('dr. Indriani Alfatihi');
   const [penerimaManual, setPenerimaManual] = useState('');
   const [penerimaUseData, setPenerimaUseData] = useState(false);
   const [tanggalKhitan, setTanggalKhitan] = useState('Senin, 28 Desember 2026');
