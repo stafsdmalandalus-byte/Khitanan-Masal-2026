@@ -317,13 +317,13 @@ export function LiveMonitorPage() {
     'Pesantren Islam Internasional Al-Andalus Putri · Yayasan Darul Iman Wattaqwa · Pemerintah Desa Balekambang · Yayasan Islam Al-Furqon Magelang · Rumah Sakit Syariah Nur Hidayah Yogyakarta · Markaz Bersama As-Sunnah · Sedekah Kreatif · Senin, 28 Desember 2026';
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#F2F9F5] text-[#113324] lg:h-screen lg:overflow-hidden">
+    <div className="poster-canvas-bg flex min-h-screen flex-col text-[#113324] lg:h-screen lg:overflow-hidden">
       {/* Compact Single-Screen Smart TV Header */}
-      <header className="shrink-0 border-b-2 border-[#3CA370] bg-[#DFF2E7] px-4 py-2 text-[#113E2B] lg:px-7 lg:py-2.5">
+      <header className="poster-kop-bg shrink-0 border-b-2 border-[#D99B00]/60 px-4 py-2 text-[#113E2B] lg:px-7 lg:py-2.5">
         {/* Row 1: LIVE Left · All 7 Official Logos Center · Single Pengaturan Menu Right */}
         <div className="mx-auto grid max-w-[1680px] grid-cols-[auto_1fr_auto] items-center gap-3">
           <div className="flex items-center justify-self-start">
-            <span className="inline-flex items-center gap-1.5 rounded-md border border-[#B5DEC8] bg-white px-2.5 py-1 text-[11px] font-bold tracking-wider text-[#113E2B] whitespace-nowrap">
+            <span className="inline-flex items-center gap-1.5 rounded-md border border-[#FECACA] bg-white px-2.5 py-1 text-[11px] font-bold tracking-wider text-[#991B1B] whitespace-nowrap">
               <span className="h-2 w-2 rounded-full bg-[#DC2626]" />
               LIVE
             </span>
@@ -468,14 +468,14 @@ export function LiveMonitorPage() {
 
         {/* Row 2: Centered Event Title */}
         <div className="mx-auto mt-1.5 max-w-[1680px] text-center">
-          <h1 className="text-base leading-tight font-extrabold tracking-tight text-[#0F3D29] sm:text-2xl lg:text-[26px]">
+          <h1 className="text-base leading-tight font-extrabold tracking-tight text-[#004D40] sm:text-2xl lg:text-[26px]">
             Monitor Antrean Khitan Massal 2026
           </h1>
         </div>
 
-        {/* Row 3: Running Marquee Text of Institutions */}
-        <div className="mx-auto mt-1.5 max-w-[1680px] overflow-hidden rounded-lg border border-[#B5DEC8] bg-[#EDF8F2] py-1">
-          <div className="monitor-marquee-track text-xs font-semibold text-[#145339] sm:text-sm">
+        {/* Row 3: Running Marquee Text of Institutions (Warm Cream-Gold Strip) */}
+        <div className="mx-auto mt-1.5 max-w-[1680px] overflow-hidden rounded-lg border border-[#F3D77D] bg-[#FFFBEB] py-1">
+          <div className="monitor-marquee-track text-xs font-bold text-[#78350F] sm:text-sm">
             <span className="shrink-0 pr-12">{marqueeText}</span>
             <span className="shrink-0 pr-12" aria-hidden="true">
               {marqueeText}
@@ -485,16 +485,16 @@ export function LiveMonitorPage() {
 
         {/* Row 4: WIB Clock & Date Directly Under Running Text */}
         <div className="mx-auto mt-1.5 flex max-w-[1680px] items-baseline justify-center gap-2">
-          <span className="font-mono text-base font-extrabold text-[#0F3D29] tabular-nums sm:text-lg lg:text-xl">
+          <span className="font-mono text-base font-extrabold text-[#004D40] tabular-nums sm:text-lg lg:text-xl">
             {clock.time} WIB
           </span>
-          <span className="text-xs font-semibold text-[#2A5E46] sm:text-sm">
+          <span className="text-xs font-semibold text-[#145339] sm:text-sm">
             · {clock.date}
           </span>
         </div>
       </header>
 
-      {/* Main Single-Screen TV Content Area (Fresh Hijau Muda Al-Andalus) */}
+      {/* Main Single-Screen TV Content Area */}
       <main className="mx-auto flex w-full max-w-[1680px] flex-1 flex-col gap-3 px-4 py-3 lg:min-h-0 lg:gap-4 lg:px-7 lg:py-4">
         {/* Prominent Visual Callout Banner when a New Queue Number is Automatically Called */}
         {spotlightCallout && (
@@ -558,32 +558,34 @@ export function LiveMonitorPage() {
           </div>
         ) : (
           <div className="grid flex-1 grid-cols-1 gap-3 md:grid-cols-2 lg:min-h-0 lg:gap-4 xl:grid-cols-12">
-            {/* Card 1: Total Peserta Terdaftar */}
-            <section className="flex flex-col justify-between rounded-2xl border border-[#CBE3D4] bg-white p-4 lg:p-5 xl:col-span-3">
+            {/* Card 1: Total Peserta Terdaftar (Ocean Blue Accent) */}
+            <section className="relative flex flex-col justify-between overflow-hidden rounded-2xl border border-[#BAE6FD] bg-gradient-to-b from-[#F0F9FF] via-white to-white p-4 pt-5 lg:p-5 lg:pt-6 xl:col-span-3">
+              <div className="absolute inset-x-0 top-0 h-1.5 bg-[#0284C7]" />
               <div className="flex items-center justify-between gap-2">
-                <h2 className="text-sm font-bold text-[#1A4D37] lg:text-base xl:text-lg">
+                <h2 className="text-sm font-bold text-[#0C4A6E] lg:text-base xl:text-lg">
                   Total Peserta
                 </h2>
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E4F4EB] text-[#247A53]">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E0F2FE] text-[#0284C7]">
                   <Users className="h-5 w-5" />
                 </div>
               </div>
               <div className="my-2 lg:my-auto">
-                <p className="font-mono text-5xl leading-none font-extrabold tracking-tight text-[#145339] tabular-nums lg:text-6xl xl:text-7xl">
+                <p className="font-mono text-5xl leading-none font-extrabold tracking-tight text-[#0369A1] tabular-nums lg:text-6xl xl:text-7xl">
                   {total}
                 </p>
               </div>
-              <div className="border-t border-[#E6F2EB] pt-2.5 text-xs font-medium text-[#3B6150] lg:text-sm">
+              <div className="border-t border-[#E0F2FE] pt-2.5 text-xs font-medium text-[#335C75] lg:text-sm">
                 Belum hadir:{' '}
-                <span className="font-mono font-bold text-[#145339] tabular-nums">
+                <span className="font-mono font-bold text-[#0369A1] tabular-nums">
                   {Math.max(0, total - hadir)}
                 </span>{' '}
                 peserta
               </div>
             </section>
 
-            {/* Card 2: Sudah Hadir & No. Urut Terakhir (Fresh Al-Andalus Campus Leaf-Green Anchor) */}
-            <section className="flex flex-col justify-between rounded-2xl bg-[#277D57] p-4 text-white lg:p-5 xl:col-span-3">
+            {/* Card 2: Sudah Hadir & No. Urut Terakhir (Emerald & Gold Hero Focal Anchor) */}
+            <section className="relative flex flex-col justify-between overflow-hidden rounded-2xl border border-[#003D33] bg-gradient-to-br from-[#005A4B] via-[#004D40] to-[#063A30] p-4 pt-5 text-white lg:p-5 lg:pt-6 xl:col-span-3">
+              <div className="absolute inset-x-0 top-0 h-1.5 bg-[#F2C200]" />
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-sm font-bold text-emerald-50 lg:text-base xl:text-lg">
                   Sudah Hadir &amp; No. Urut
@@ -593,7 +595,7 @@ export function LiveMonitorPage() {
                 </span>
               </div>
 
-              <div className="my-2 flex flex-col items-center justify-center rounded-xl bg-[#1E6646] px-4 py-4 text-center lg:my-auto lg:py-6">
+              <div className="my-2 flex flex-col items-center justify-center rounded-xl border border-[#F2C200]/30 bg-[#003B31]/80 px-4 py-4 text-center lg:my-auto lg:py-6">
                 <p className="text-[11px] font-semibold tracking-wider text-[#FDE68A] uppercase">
                   Nomor Urut Terakhir
                 </p>
@@ -610,18 +612,19 @@ export function LiveMonitorPage() {
               </div>
             </section>
 
-            {/* Card 3: Sedang Ditangani (Dynamic Treatment Capacity — Soft Mint & White) */}
-            <section className="flex min-h-0 flex-col rounded-2xl border border-[#CBE3D4] bg-white p-4 lg:p-5 xl:col-span-3">
+            {/* Card 3: Sedang Ditangani (Warm Amber Active Treatment Accent) */}
+            <section className="relative flex min-h-0 flex-col overflow-hidden rounded-2xl border border-[#FDE68A] bg-gradient-to-b from-[#FFFBEB] via-white to-white p-4 pt-5 lg:p-5 lg:pt-6 xl:col-span-3">
+              <div className="absolute inset-x-0 top-0 h-1.5 bg-[#F59E0B]" />
               <div className="flex shrink-0 items-center justify-between gap-2">
                 <div>
-                  <h2 className="text-sm font-bold text-[#113E2B] lg:text-base xl:text-lg">
+                  <h2 className="text-sm font-bold text-[#78350F] lg:text-base xl:text-lg">
                     Sedang Ditangani
                   </h2>
-                  <p className="text-[11px] font-medium text-[#4A705E] lg:text-xs">
+                  <p className="text-[11px] font-medium text-[#92400E] lg:text-xs">
                     {sedangDitangani.length} dari {actionRoomsCapacity} ruang tindakan terisi
                   </p>
                 </div>
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E4F4EB] text-[#247A53]">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FEF3C7] text-[#D97706]">
                   <Stethoscope className="h-5 w-5" />
                 </div>
               </div>
@@ -634,9 +637,9 @@ export function LiveMonitorPage() {
                 }`}
               >
                 {sedangDitangani.length === 0 ? (
-                  <div className="flex h-full min-h-[110px] flex-col items-center justify-center rounded-xl bg-[#F2F9F5] p-3 text-center">
-                    <Clock className="h-6 w-6 text-[#64967E]" />
-                    <p className="mt-1.5 text-xs font-semibold text-[#2E5D47] lg:text-sm">
+                  <div className="flex h-full min-h-[110px] flex-col items-center justify-center rounded-xl border border-[#FDE68A]/70 bg-[#FFFDF5] p-3 text-center">
+                    <Clock className="h-6 w-6 text-[#D97706]" />
+                    <p className="mt-1.5 text-xs font-semibold text-[#92400E] lg:text-sm">
                       Belum ada peserta di ruang tindakan
                     </p>
                   </div>
@@ -652,8 +655,8 @@ export function LiveMonitorPage() {
                           compact ? 'gap-2 px-2.5 py-1.5' : 'gap-3 px-3 py-2'
                         } ${
                           isFreshCall
-                            ? 'border-[#D4A100] bg-[#FEF9E7]'
-                            : 'border-[#D5EBDD] bg-[#F2F9F5]'
+                            ? 'border-[#F59E0B] bg-[#FEF3C7]'
+                            : 'border-[#FDE68A] bg-[#FFFDF5]'
                         }`}
                       >
                         <span
@@ -663,15 +666,15 @@ export function LiveMonitorPage() {
                               : 'min-w-[52px] px-2 py-1 text-lg lg:text-xl'
                           } ${
                             isFreshCall
-                              ? 'bg-[#D4A100] text-[#113E2B]'
-                              : 'bg-[#2B825B] text-white'
+                              ? 'bg-[#B45309] text-[#FEF3C7]'
+                              : 'bg-[#D97706] text-white'
                           }`}
                         >
                           {formatQueueNumber(item.noUrut)}
                         </span>
                         <div className="min-w-0 flex-1">
                           <p
-                            className={`truncate font-extrabold text-[#113324] ${
+                            className={`truncate font-extrabold text-[#451A03] ${
                               compact ? 'text-xs lg:text-sm' : 'text-sm lg:text-base'
                             }`}
                           >
@@ -680,7 +683,7 @@ export function LiveMonitorPage() {
                           <p
                             className={`truncate font-semibold ${
                               compact ? 'text-[10px]' : 'text-[11px]'
-                            } ${isFreshCall ? 'text-[#8C6400]' : 'text-[#3B6854]'}`}
+                            } ${isFreshCall ? 'text-[#92400E]' : 'text-[#B45309]'}`}
                           >
                             {isFreshCall ? 'Baru Dipanggil — Masuk' : 'Sedang Ditangani'}
                           </p>
@@ -692,23 +695,24 @@ export function LiveMonitorPage() {
               </div>
             </section>
 
-            {/* Card 4: Sudah Ditangani (Selesai) */}
-            <section className="flex flex-col justify-between rounded-2xl border border-[#CBE3D4] bg-white p-4 lg:p-5 xl:col-span-3">
+            {/* Card 4: Sudah Ditangani / Selesai (Fresh Teal Completion Accent) */}
+            <section className="relative flex flex-col justify-between overflow-hidden rounded-2xl border border-[#99F6E4] bg-gradient-to-b from-[#F0FDFA] via-white to-white p-4 pt-5 lg:p-5 lg:pt-6 xl:col-span-3">
+              <div className="absolute inset-x-0 top-0 h-1.5 bg-[#0D9488]" />
               <div className="flex items-center justify-between gap-2">
-                <h2 className="text-sm font-bold text-[#1A4D37] lg:text-base xl:text-lg">
+                <h2 className="text-sm font-bold text-[#134E4A] lg:text-base xl:text-lg">
                   Sudah Selesai
                 </h2>
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E4F4EB] text-[#247A53]">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#CCFBF1] text-[#0F766E]">
                   <CheckCircle2 className="h-5 w-5" />
                 </div>
               </div>
 
               <div className="my-2 lg:my-auto">
                 <div className="flex items-baseline gap-2">
-                  <p className="font-mono text-5xl leading-none font-extrabold tracking-tight text-[#247A53] tabular-nums lg:text-6xl xl:text-7xl">
+                  <p className="font-mono text-5xl leading-none font-extrabold tracking-tight text-[#0F766E] tabular-nums lg:text-6xl xl:text-7xl">
                     {selesai}
                   </p>
-                  <span className="text-base font-semibold text-[#5A826F] tabular-nums lg:text-lg">
+                  <span className="text-base font-semibold text-[#2D6A65] tabular-nums lg:text-lg">
                     / {hadir} hadir
                   </span>
                 </div>
@@ -716,12 +720,12 @@ export function LiveMonitorPage() {
 
               <div>
                 <div className="mb-1.5 flex items-center justify-between text-xs font-bold lg:text-sm">
-                  <span className="text-[#3B6150]">Progres</span>
-                  <span className="font-mono text-[#145339] tabular-nums">{progressPct}%</span>
+                  <span className="text-[#115E59]">Progres</span>
+                  <span className="font-mono text-[#0F766E] tabular-nums">{progressPct}%</span>
                 </div>
-                <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#E4F4EB]">
+                <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#CCFBF1]">
                   <div
-                    className="h-full rounded-full bg-[#34A06E] transition-all duration-500"
+                    className="h-full rounded-full bg-gradient-to-r from-[#0D9488] to-[#10B981] transition-all duration-500"
                     style={{ width: `${progressPct}%` }}
                   />
                 </div>
@@ -730,11 +734,11 @@ export function LiveMonitorPage() {
           </div>
         )}
 
-        {/* Bottom Panel: Antrean Berikutnya (Light Mint Header Strip) */}
+        {/* Bottom Panel: Antrean Berikutnya (Distinct Next-Up Indigo Spotlight + Soft Pastel Queue Cards) */}
         <section className="shrink-0 overflow-hidden rounded-2xl border border-[#CBE3D4] bg-white">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#D5EBDD] bg-[#E3F4EA] px-5 py-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#DCE7E1] bg-gradient-to-r from-[#EEF2FF] via-[#F0FDF4] to-[#FFFBEB] px-5 py-2.5">
             <div className="flex items-center gap-2.5">
-              <span className="h-2.5 w-2.5 rounded-sm bg-[#2B825B]" />
+              <Clock className="h-4 w-4 shrink-0 text-[#4F46E5]" />
               <h2 className="text-sm font-extrabold tracking-wide text-[#113E2B] sm:text-base lg:text-lg">
                 Antrean Berikutnya — Mohon Bersiap
               </h2>
@@ -761,34 +765,62 @@ export function LiveMonitorPage() {
               </div>
             ) : (
               <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-5 lg:gap-3">
-                {antreanBerikutnya.map((item, index) => (
-                  <div
-                    key={`${item.noUrut}-${index}`}
-                    className={`flex items-center gap-3 rounded-xl border p-3 ${
-                      index === 0
-                        ? 'border-[#3CA370]/50 bg-[#E6F5EC]'
-                        : 'border-[#DCEEE3] bg-[#F7FCF9]'
-                    }`}
-                  >
+                {antreanBerikutnya.map((item, index) => {
+                  const slotThemes = [
+                    {
+                      card: 'border-[#818CF8] bg-[#EEF2FF]',
+                      badge: 'bg-[#4F46E5] text-white',
+                      label: 'text-[#4338CA]',
+                      name: 'text-[#1E1B4B]',
+                    },
+                    {
+                      card: 'border-[#99F6E4] bg-[#F0FDFA]',
+                      badge: 'border border-[#5EEAD4] bg-[#CCFBF1] text-[#0F766E]',
+                      label: 'text-[#0F766E]',
+                      name: 'text-[#134E4A]',
+                    },
+                    {
+                      card: 'border-[#BAE6FD] bg-[#F0F9FF]',
+                      badge: 'border border-[#7DD3FC] bg-[#E0F2FE] text-[#0369A1]',
+                      label: 'text-[#0369A1]',
+                      name: 'text-[#0C4A6E]',
+                    },
+                    {
+                      card: 'border-[#FDE68A] bg-[#FFFBEB]',
+                      badge: 'border border-[#FCD34D] bg-[#FEF3C7] text-[#B45309]',
+                      label: 'text-[#B45309]',
+                      name: 'text-[#451A03]',
+                    },
+                    {
+                      card: 'border-[#DDD6FE] bg-[#F5F3FF]',
+                      badge: 'border border-[#C4B5FD] bg-[#EDE9FE] text-[#6D28D9]',
+                      label: 'text-[#6D28D9]',
+                      name: 'text-[#2E1065]',
+                    },
+                  ] as const;
+                  const theme = slotThemes[index] ?? slotThemes[1];
+
+                  return (
                     <div
-                      className={`flex h-13 min-w-[62px] shrink-0 items-center justify-center rounded-xl font-mono text-2xl font-extrabold tabular-nums lg:h-14 lg:min-w-[66px] lg:text-3xl ${
-                        index === 0
-                          ? 'bg-[#2B825B] text-white'
-                          : 'border border-[#CBE3D4] bg-white text-[#145339]'
-                      }`}
+                      key={`${item.noUrut}-${index}`}
+                      className={`flex items-center gap-3 rounded-xl border p-3 ${theme.card}`}
                     >
-                      {formatQueueNumber(item.noUrut)}
+                      <div
+                        className={`flex h-13 min-w-[62px] shrink-0 items-center justify-center rounded-xl font-mono text-2xl font-extrabold tabular-nums lg:h-14 lg:min-w-[66px] lg:text-3xl ${theme.badge}`}
+                      >
+                        {formatQueueNumber(item.noUrut)}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className={`text-[11px] font-bold ${theme.label}`}>
+                          {index === 0 ? 'Berikutnya (#1)' : `Antrean #${index + 1}`}
+                        </p>
+                        <p className={`mt-0.5 truncate text-base font-extrabold lg:text-lg ${theme.name}`}>
+                          {item.namaAnak || '-'}
+                        </p>
+                      </div>
                     </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-[11px] font-semibold text-[#4A705E]">
-                        {index === 0 ? 'Berikutnya (#1)' : `Antrean #${index + 1}`}
-                      </p>
-                      <p className="mt-0.5 truncate text-base font-extrabold text-[#113324] lg:text-lg">
-                        {item.namaAnak || '-'}
-                      </p>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
