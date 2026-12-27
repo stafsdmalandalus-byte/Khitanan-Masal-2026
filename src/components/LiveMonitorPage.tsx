@@ -351,7 +351,7 @@ export function LiveMonitorPage() {
   return (
     <div className="tv-dashboard-bg flex min-h-screen flex-col text-[var(--text-primary)] lg:h-screen lg:overflow-hidden">
       {/* Compact Single-Screen Smart TV Header */}
-      <header className="shrink-0 border-b border-[#E2E8F0] bg-white/92 px-4 py-2 shadow-[0_4px_20px_-8px_rgba(15,23,42,0.06)] backdrop-blur-sm lg:px-7 lg:py-2.5">
+      <header className="relative z-50 shrink-0 border-b border-[#E2E8F0] bg-white/92 px-4 py-2 shadow-[0_4px_20px_-8px_rgba(15,23,42,0.06)] backdrop-blur-sm lg:px-7 lg:py-2.5">
         {/* Row 1: LIVE Left · All 7 Official Logos Center · Minimalist Pengaturan Menu Right */}
         <div className="mx-auto grid max-w-[1680px] grid-cols-[auto_1fr_auto] items-center gap-3">
           <div className="flex items-center justify-self-start">
@@ -368,7 +368,7 @@ export function LiveMonitorPage() {
           </div>
 
           {/* Minimalist Professional Controls Menu */}
-          <div ref={controlsMenuRef} className="relative justify-self-end">
+          <div ref={controlsMenuRef} className="relative z-50 justify-self-end">
             <button
               type="button"
               onClick={() => setControlsMenuOpen((v) => !v)}
@@ -391,7 +391,7 @@ export function LiveMonitorPage() {
             </button>
 
             {controlsMenuOpen && (
-              <div className="absolute top-11 right-0 z-40 w-72 rounded-2xl border border-[#CBD5E1] bg-white p-3.5 text-left text-[#0F172A] shadow-xl sm:w-80">
+              <div className="absolute top-11 right-0 z-50 w-72 rounded-2xl border border-[#CBD5E1] bg-white p-3.5 text-left text-[#0F172A] shadow-xl sm:w-80">
                 {/* 1. Sound Toggle */}
                 <div className="flex items-center justify-between gap-2 border-b border-[#E2E8F0] pb-3">
                   <div className="flex items-center gap-2">
