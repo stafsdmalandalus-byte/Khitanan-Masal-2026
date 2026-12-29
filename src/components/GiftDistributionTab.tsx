@@ -2,9 +2,13 @@ import React, { useMemo, useState } from 'react';
 import {
   CheckCircle2,
   Clock,
+  Copy,
+  Download,
+  FileSpreadsheet,
   Gift,
   Loader2,
   PackageCheck,
+  Printer,
   RotateCcw,
   Search,
   Stethoscope,
@@ -13,6 +17,7 @@ import { setGiftPickupStatus } from '../api/dataService';
 import type { GiftPickupMap, GiftPickupRecord, Participant, SessionConfigItem } from '../types';
 import {
   DEFAULT_SESSION_CONFIG,
+  exportGiftRecipientsCsv,
   formatQueueNumber,
   formatUsia,
   isCheckedIn,
@@ -30,6 +35,14 @@ interface GiftDistributionTabProps {
 }
 
 type GiftFilter = 'siap' | 'sudah' | 'proses' | 'semua';
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
 
 export function GiftDistributionTab({
   participants,
@@ -143,6 +156,221 @@ export function GiftDistributionTab({
     }
   };
 
+  // All participants who have claimed gift packages, sorted ascending by queue number
+  const claimedRecipients = useMemo(() => {
+    return participants
+      .filter((p) => Boolean(giftPickups[p.id]?.claimed))
+      .sort((a, b) => {
+        const diff = parseQueueNumber(a.noUrut) - parseQueueNumber(b.noUrut);
+        return diff !== 0 ? diff : a.id.localeCompare(b.id);
+      });
+  }, [participants, giftPickups]);
+
+  const handleExportGiftCsv = () => {
+    if (claimedRecipients.length === 0) {
+      showToast({
+        type: 'info',
+        title: 'Belum ada penerima bingkisan',
+        message: 'Data akan tersedia setelah ada peserta yang dicentang sudah mengambil bingkisan.',
+      });
+      return;
+    }
+    const total = exportGiftRecipientsCsv(participants, giftPickups);
+    showToast({
+      type: 'success',
+      title: 'Laporan CSV berhasil diunduh',
+      message: `${total} penerima bingkisan (urut No. Urut & Nama) siap dibuka di Excel / Sheets.`,
+    });
+  };
+
+  const handleCopyGiftReportText = async () => {
+    if (claimedRecipients.length === 0) {
+      showToast({
+        type: 'info',
+        title: 'Belum ada penerima bingkisan',
+        message: 'Belum ada data untuk disalin.',
+      });
+      return;
+    }
+    const lines = claimedRecipients.map(
+      (p, idx) =>
+        `${idx + 1}. No. Urut ${formatQueueNumber(p.noUrut)} — ${p.namaAnak || '-'} (${p.id})`
+    );
+    const text =
+      `*LAPORAN PENERIMA BINGKISAN — KHITAN MASSAL 2026*\n` +
+      `Pesantren Islam Internasional Al-Andalus Putri & Pemdes Balekambang\n` +
+      `Total Penerima Bingkisan: *${claimedRecipients.length} Anak*\n\n` +
+      lines.join('\n');
+
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast({
+        type: 'success',
+        title: 'Daftar penerima disalin',
+        message: `Total ${claimedRecipients.length} penerima bingkisan siap ditempel ke WhatsApp / catatan.`,
+      });
+    } catch {
+      showToast({
+        type: 'error',
+        title: 'Gagal menyalin otomatis',
+        message: 'Gunakan tombol Export CSV atau Cetak PDF di samping.',
+      });
+    }
+  };
+
+  const handlePrintGiftReport = () => {
+    if (claimedRecipients.length === 0) {
+      showToast({
+        type: 'info',
+        title: 'Belum ada penerima bingkisan',
+        message: 'Belum ada peserta yang tercatat menerima bingkisan.',
+      });
+      return;
+    }
+
+    const printedAt = new Intl.DateTimeFormat('id-ID', {
+      timeZone: 'Asia/Jakarta',
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    }).format(new Date());
+
+    const rowsHtml = claimedRecipients
+      .map((p, idx) => {
+        const gift = giftPickups[p.id];
+        return (
+          `<tr>` +
+          `<td class="c-no">${idx + 1}</td>` +
+          `<td class="c-urut">${escapeHtml(formatQueueNumber(p.noUrut))}</td>` +
+          `<td class="c-id">${escapeHtml(p.id)}</td>` +
+          `<td class="c-nama">${escapeHtml(p.namaAnak || '-')}</td>` +
+          `<td class="c-usia">${escapeHtml(formatUsia(p.usia))}</td>` +
+          `<td class="c-ayah">${escapeHtml(p.namaAyah || '-')}</td>` +
+          `<td class="c-jam">${escapeHtml(gift?.jamAmbil ? `${gift.jamAmbil} WIB` : '-')}</td>` +
+          `</tr>`
+        );
+      })
+      .join('');
+
+    const htmlDoc = `<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<title>Laporan Penerima Bingkisan - Khitan Massal 2026</title>
+<style>
+  @page { size: A4 portrait; margin: 12mm; }
+  * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+  body { margin: 0; font-family: "Segoe UI", system-ui, -apple-system, sans-serif; color: #0f172a; font-size: 11px; }
+  .header { border-bottom: 2px solid #004D40; padding-bottom: 8px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
+  .title { font-size: 15px; font-weight: 800; color: #004D40; margin: 0; }
+  .sub { font-size: 11px; color: #475569; margin: 2px 0 0; }
+  .meta { text-align: right; font-size: 10px; color: #64748b; }
+  .summary { display: flex; gap: 10px; margin-bottom: 12px; }
+  .sum-box { flex: 1; border: 1px solid #cbd5e1; border-radius: 8px; padding: 8px 10px; background: #f8fafc; }
+  .sum-box.primary { border-color: #004D40; background: #ECF8F5; }
+  .sum-lbl { font-size: 10px; color: #475569; font-weight: 600; }
+  .sum-val { font-size: 18px; font-weight: 800; color: #004D40; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  table { width: 100%; border-collapse: collapse; font-size: 10.5px; }
+  th, td { border: 1px solid #cbd5e1; padding: 5px 7px; }
+  thead th { background: #004D40; color: #ffffff; font-weight: 700; text-align: left; }
+  tbody tr:nth-child(even) { background: #f8fafc; }
+  .c-no { width: 32px; text-align: center; }
+  .c-urut { width: 64px; text-align: center; font-weight: 800; font-family: ui-monospace, monospace; color: #004D40; }
+  .c-id { width: 76px; font-family: ui-monospace, monospace; font-size: 10px; }
+  .c-nama { font-weight: 700; }
+  .c-usia { width: 68px; }
+  .c-jam { width: 74px; text-align: center; font-family: ui-monospace, monospace; }
+  tfoot td { background: #ECF8F5; font-weight: 800; color: #004D40; border-top: 2px solid #004D40; }
+  .sign-row { margin-top: 22px; display: flex; justify-content: flex-end; }
+  .sign-box { width: 200px; text-align: center; font-size: 10.5px; }
+  .sign-space { height: 48px; }
+</style>
+</head>
+<body>
+  <div class="header">
+    <div>
+      <h1 class="title">LAPORAN PENERIMA BINGKISAN KHITAN MASSAL 2026</h1>
+      <p class="sub">Pesantren Islam Internasional Al-Andalus Putri &amp; Pemdes Balekambang · Senin, 28 Desember 2026</p>
+    </div>
+    <div class="meta">Dicetak: ${escapeHtml(printedAt)} WIB</div>
+  </div>
+
+  <div class="summary">
+    <div class="sum-box primary">
+      <div class="sum-lbl">Total Penerima Bingkisan</div>
+      <div class="sum-val">${claimedRecipients.length} Anak</div>
+    </div>
+    <div class="sum-box">
+      <div class="sum-lbl">Total Peserta Hadir</div>
+      <div class="sum-val">${counts.semua} Anak</div>
+    </div>
+    <div class="sum-box">
+      <div class="sum-lbl">Selesai Belum Ambil</div>
+      <div class="sum-val">${counts.siap} Anak</div>
+    </div>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th class="c-no">No</th>
+        <th class="c-urut">No. Urut</th>
+        <th class="c-id">ID Peserta</th>
+        <th>Nama Anak</th>
+        <th class="c-usia">Usia</th>
+        <th>Nama Ayah / Wali</th>
+        <th class="c-jam">Jam Ambil</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${rowsHtml}
+    </tbody>
+    <tfoot>
+      <tr>
+        <td colspan="3">TOTAL PENERIMA BINGKISAN</td>
+        <td colspan="4">${claimedRecipients.length} Anak</td>
+      </tr>
+    </tfoot>
+  </table>
+
+  <div class="sign-row">
+    <div class="sign-box">
+      <div>Koordinator Pembagian Bingkisan</div>
+      <div class="sign-space"></div>
+      <div>(...........................................)</div>
+    </div>
+  </div>
+</body>
+</html>`;
+
+    const existing = document.getElementById('gift-report-print-frame');
+    if (existing) existing.remove();
+
+    const iframe = document.createElement('iframe');
+    iframe.id = 'gift-report-print-frame';
+    iframe.style.position = 'fixed';
+    iframe.style.left = '-9999px';
+    iframe.style.top = '0';
+    iframe.style.width = '794px';
+    iframe.style.height = '1px';
+    iframe.style.border = '0';
+    document.body.appendChild(iframe);
+
+    let printed = false;
+    iframe.onload = () => {
+      if (printed) return;
+      printed = true;
+      window.setTimeout(() => {
+        try {
+          iframe.contentWindow?.focus();
+          iframe.contentWindow?.print();
+        } finally {
+          window.setTimeout(() => iframe.remove(), 60_000);
+        }
+      }, 60);
+    };
+    iframe.srcdoc = htmlDoc;
+  };
+
   return (
     <div className="space-y-4">
       {/* Summary Cards for Gift Distribution Desk */}
@@ -190,6 +418,55 @@ export function GiftDistributionTab({
           <p className="mt-1 text-[11px] font-medium text-slate-500">
             Sudah hadir, menunggu giliran / sedang tindakan
           </p>
+        </div>
+      </section>
+
+      {/* Report Export Bar: Total Gift Recipients (No. Urut & Nama) */}
+      <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#CBE5DD] bg-white px-4 py-3 shadow-xs">
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#ECF8F5] text-[#004D40]">
+            <FileSpreadsheet className="h-4 w-4" />
+          </div>
+          <div>
+            <p className="text-xs font-extrabold text-[#004D40] sm:text-sm">
+              Laporan Penerima Bingkisan ({claimedRecipients.length} Anak)
+            </p>
+            <p className="text-[11px] text-slate-500">
+              Berisi daftar lengkap No. Urut &amp; Nama penerima bingkisan beserta total jumlah
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={handlePrintGiftReport}
+            disabled={claimedRecipients.length === 0}
+            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl bg-[#004D40] px-3.5 py-1.5 text-xs font-bold text-white transition-colors hover:bg-[#00382F] disabled:opacity-45 whitespace-nowrap"
+          >
+            <Printer className="h-3.5 w-3.5 text-[#F2C200]" />
+            Cetak / PDF Laporan
+          </button>
+
+          <button
+            type="button"
+            onClick={handleExportGiftCsv}
+            disabled={claimedRecipients.length === 0}
+            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-900 transition-colors hover:bg-emerald-100 disabled:opacity-45 whitespace-nowrap"
+          >
+            <Download className="h-3.5 w-3.5 text-emerald-700" />
+            Download Excel (CSV)
+          </button>
+
+          <button
+            type="button"
+            onClick={handleCopyGiftReportText}
+            disabled={claimedRecipients.length === 0}
+            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-100 disabled:opacity-45 whitespace-nowrap"
+          >
+            <Copy className="h-3.5 w-3.5" />
+            Salin Daftar
+          </button>
         </div>
       </section>
 

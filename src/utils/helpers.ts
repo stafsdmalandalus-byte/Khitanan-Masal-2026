@@ -224,6 +224,85 @@ export function exportParticipantsCsv(
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+export function exportGiftRecipientsCsv(
+  participants: Participant[],
+  giftPickups: GiftPickupMap
+): number {
+  const recipients = participants
+    .filter((p) => Boolean(giftPickups[p.id]?.claimed))
+    .sort((a, b) => {
+      const diff = parseQueueNumber(a.noUrut) - parseQueueNumber(b.noUrut);
+      return diff !== 0 ? diff : a.id.localeCompare(b.id);
+    });
+
+  const headers = [
+    'No',
+    'No. Urut',
+    'ID Peserta',
+    'Nama Anak',
+    'Usia',
+    'Nama Ayah/Wali',
+    'Alamat',
+    'No. WhatsApp',
+    'Jam Ambil Bingkisan',
+  ];
+
+  const rows = recipients.map((p, idx) => {
+    const gift = giftPickups[p.id];
+    return [
+      String(idx + 1),
+      formatQueueNumber(p.noUrut),
+      p.id,
+      p.namaAnak || '-',
+      formatUsia(p.usia),
+      p.namaAyah || '-',
+      p.alamat || '-',
+      p.wa || '-',
+      gift?.jamAmbil ? `${gift.jamAmbil} WIB` : '-',
+    ].map(escapeCsvCell);
+  });
+
+  const summaryRow = [
+    '',
+    'TOTAL',
+    `${recipients.length} Anak`,
+    'Total Penerima Bingkisan',
+    '',
+    '',
+    '',
+    '',
+    '',
+  ].map(escapeCsvCell);
+
+  const csvContent =
+    '\uFEFF' +
+    [
+      headers.map(escapeCsvCell).join(','),
+      ...rows.map((r) => r.join(',')),
+      summaryRow.join(','),
+    ].join('\r\n');
+
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+
+  const now = new Date();
+  const stamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(
+    now.getDate()
+  ).padStart(2, '0')}-${String(now.getHours()).padStart(2, '0')}${String(
+    now.getMinutes()
+  ).padStart(2, '0')}`;
+
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `Laporan-Penerima-Bingkisan-2026-${stamp}.csv`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+  return recipients.length;
+}
+
 export function buildWhatsappUrl(peserta: Pick<Participant, 'id' | 'namaAnak' | 'wa'>): string {
   const phone = normalizeWaPhone(peserta.wa);
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
