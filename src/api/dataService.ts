@@ -14,6 +14,7 @@ import {
   setCachedParticipants,
 } from '../utils/cache';
 import {
+  DEFAULT_PHOTOBOOTH_DRIVE_URL,
   DEFAULT_SESSION_CONFIG,
   formatSessionLabel,
   isCheckedIn,
@@ -23,6 +24,7 @@ import {
   resolveParticipantSession,
 } from '../utils/helpers';
 import * as gasApi from './gasApi';
+import type { DriveScanSummary } from './googleDriveService';
 import { isSupabaseEnabled, supabase } from './supabaseClient';
 
 export { isSupabaseEnabled };
@@ -36,6 +38,22 @@ const ACTION_ROOMS_CHANNEL = 'khitan-action-rooms-sync';
 const GIFT_PICKUPS_STORAGE_KEY = 'khitan_gift_pickups_v1';
 const GIFT_PICKUPS_CHANNEL = 'khitan-gift-pickups-sync';
 const GIFT_ROW_PREFIX = 'bingkisan_';
+const WA_FOTO_URL_STORAGE_KEY = 'khitan_wa_foto_url_v1';
+const WA_FOTO_SENT_STORAGE_KEY = 'khitan_wa_foto_sent_v1';
+const WA_FOTO_SCAN_STORAGE_KEY = 'khitan_wa_foto_scan_v1';
+const WA_FOTO_URL_ROW_ID = 'wa_foto_config';
+const WA_FOTO_SCAN_ROW_ID = 'wa_foto_scan';
+const WA_FOTO_SENT_ROW_PREFIX = 'wafoto_';
+const WA_FOTO_CHANNEL = 'khitan-wa-foto-sync';
+const OLD_PHOTOBOOTH_FOLDER_ID = '1wpMI5ulPrA8cCLnWySUdmDvcJxLrvT8T';
+
+function normalizePhotoboothDriveUrl(url: string): string {
+  const trimmed = url.trim();
+  if (!trimmed || trimmed.includes(OLD_PHOTOBOOTH_FOLDER_ID)) {
+    return DEFAULT_PHOTOBOOTH_DRIVE_URL;
+  }
+  return trimmed;
+}
 
 export const DEFAULT_ACTION_ROOMS = 5;
 export const MIN_ACTION_ROOMS = 1;
@@ -1455,3 +1473,380 @@ export function subscribeGiftPickupsRealtime(
     client.removeChannel(channel).catch(() => {});
   };
 }
+
+export interface WaFotoState {
+  driveUrl: string;
+  sentMap: Record<string, boolean>;
+  scanSummary: DriveScanSummary | null;
+}
+
+function parseDriveScanSummary(raw: unknown): DriveScanSummary | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const obj = raw as Partial<DriveScanSummary>;
+  if (typeof obj.folderId !== 'string' || !obj.folderId.trim()) return null;
+  if (obj.folderId === OLD_PHOTOBOOTH_FOLDER_ID) return null;
+  if (!obj.matches || typeof obj.matches !== 'object' || Array.isArray(obj.matches)) return null;
+  return {
+    folderId: obj.folderId,
+    scannedAt: typeof obj.scannedAt === 'string' ? obj.scannedAt : '',
+    totalEntries: typeof obj.totalEntries === 'number' ? obj.totalEntries : 0,
+    matches: obj.matches,
+    unmatchedEntries: Array.isArray(obj.unmatchedEntries) ? obj.unmatchedEntries : [],
+  };
+}
+
+export function getLocalWaFotoScan(): DriveScanSummary | null {
+  try {
+    const raw = localStorage.getItem(WA_FOTO_SCAN_STORAGE_KEY);
+    if (!raw) return null;
+    return parseDriveScanSummary(JSON.parse(raw));
+  } catch {
+    return null;
+  }
+}
+
+function saveLocalWaFotoScan(summary: DriveScanSummary | null): void {
+  try {
+    if (!summary) {
+      localStorage.removeItem(WA_FOTO_SCAN_STORAGE_KEY);
+    } else {
+      localStorage.setItem(WA_FOTO_SCAN_STORAGE_KEY, JSON.stringify(summary));
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function getLocalWaFotoState(): WaFotoState {
+  let driveUrl = DEFAULT_PHOTOBOOTH_DRIVE_URL;
+  let sentMap: Record<string, boolean> = {};
+  try {
+    const rawUrl = localStorage.getItem(WA_FOTO_URL_STORAGE_KEY);
+    if (rawUrl && rawUrl.trim()) {
+      driveUrl = normalizePhotoboothDriveUrl(rawUrl);
+    }
+  } catch {
+    // ignore storage errors
+  }
+  try {
+    const rawSent = localStorage.getItem(WA_FOTO_SENT_STORAGE_KEY);
+    if (rawSent) {
+      const parsed = JSON.parse(rawSent);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        sentMap = parsed as Record<string, boolean>;
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return { driveUrl, sentMap, scanSummary: getLocalWaFotoScan() };
+}
+
+function saveLocalWaFotoUrl(driveUrl: string): string {
+  const safe = normalizePhotoboothDriveUrl(driveUrl);
+  try {
+    localStorage.setItem(WA_FOTO_URL_STORAGE_KEY, safe);
+  } catch {
+    // ignore storage errors
+  }
+  return safe;
+}
+
+function saveLocalWaFotoSentMap(sentMap: Record<string, boolean>): void {
+  try {
+    localStorage.setItem(WA_FOTO_SENT_STORAGE_KEY, JSON.stringify(sentMap));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+/**
+ * Loads photobooth Drive URL, non-token scan summary, and per-participant sent status
+ * from Supabase `pengaturan_sesi` (zero SQL migration needed) with localStorage fallback.
+ */
+export async function fetchWaFotoState(): Promise<WaFotoState> {
+  const localState = getLocalWaFotoState();
+  if (!isSupabaseEnabled || !supabase) {
+    return localState;
+  }
+
+  const [urlRes, scanRes, sentRes] = await Promise.all([
+    supabase
+      .from('pengaturan_sesi')
+      .select('config')
+      .eq('id', WA_FOTO_URL_ROW_ID)
+      .maybeSingle(),
+    supabase
+      .from('pengaturan_sesi')
+      .select('config')
+      .eq('id', WA_FOTO_SCAN_ROW_ID)
+      .maybeSingle(),
+    supabase
+      .from('pengaturan_sesi')
+      .select('id, config')
+      .like('id', `${WA_FOTO_SENT_ROW_PREFIX}%`),
+  ]);
+
+  let driveUrl = localState.driveUrl;
+  if (!urlRes.error && urlRes.data?.config) {
+    const rawUrl = (urlRes.data.config as { driveUrl?: unknown }).driveUrl;
+    if (typeof rawUrl === 'string' && rawUrl.trim()) {
+      const normalized = normalizePhotoboothDriveUrl(rawUrl);
+      driveUrl = saveLocalWaFotoUrl(normalized);
+      if (rawUrl.includes(OLD_PHOTOBOOTH_FOLDER_ID)) {
+        // Persist upgraded URL once in Supabase so other devices don't keep loading the old link
+        saveWaFotoDriveUrl(normalized).catch(() => {});
+      }
+    }
+  }
+
+  let scanSummary = localState.scanSummary;
+  if (!scanRes.error && scanRes.data) {
+    const parsed = parseDriveScanSummary(scanRes.data.config);
+    scanSummary = parsed;
+    saveLocalWaFotoScan(parsed);
+  }
+
+  let sentMap = localState.sentMap;
+  if (!sentRes.error && sentRes.data) {
+    const nextMap: Record<string, boolean> = {};
+    for (const row of sentRes.data as { id: string; config: unknown }[]) {
+      if (!row.id?.startsWith(WA_FOTO_SENT_ROW_PREFIX)) continue;
+      const pid = row.id.slice(WA_FOTO_SENT_ROW_PREFIX.length);
+      if (Boolean((row.config as { sent?: unknown } | null)?.sent)) {
+        nextMap[pid] = true;
+      }
+    }
+    sentMap = nextMap;
+    saveLocalWaFotoSentMap(nextMap);
+  }
+
+  return { driveUrl, sentMap, scanSummary };
+}
+
+/**
+ * Saves non-token Google Drive scan match metadata so all committee devices immediately
+ * see the filtered "Ada Fotonya" list without requiring every phone to sign into Google.
+ */
+export async function saveWaFotoScan(summary: DriveScanSummary | null): Promise<void> {
+  saveLocalWaFotoScan(summary);
+
+  if (typeof BroadcastChannel !== 'undefined') {
+    try {
+      const bc = new BroadcastChannel(WA_FOTO_CHANNEL);
+      bc.postMessage({ type: 'scan', scanSummary: summary });
+      bc.close();
+    } catch {
+      // ignore
+    }
+  }
+
+  if (isSupabaseEnabled && supabase) {
+    const { error } = await supabase.from('pengaturan_sesi').upsert(
+      {
+        id: WA_FOTO_SCAN_ROW_ID,
+        config: summary ?? { cleared: true },
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: 'id' }
+    );
+    if (error && !isMissingSchemaError(error)) {
+      throw new Error(`Gagal menyimpan hasil scan Drive: ${error.message}`);
+    }
+  }
+}
+
+/**
+ * Saves the Google Drive photobooth folder URL across all committee devices.
+ */
+export async function saveWaFotoDriveUrl(driveUrl: string): Promise<string> {
+  const safe = saveLocalWaFotoUrl(driveUrl);
+
+  if (typeof BroadcastChannel !== 'undefined') {
+    try {
+      const bc = new BroadcastChannel(WA_FOTO_CHANNEL);
+      bc.postMessage({ type: 'url', driveUrl: safe });
+      bc.close();
+    } catch {
+      // ignore
+    }
+  }
+
+  if (isSupabaseEnabled && supabase) {
+    const { error } = await supabase.from('pengaturan_sesi').upsert(
+      {
+        id: WA_FOTO_URL_ROW_ID,
+        config: { driveUrl: safe },
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: 'id' }
+    );
+    if (error && !isMissingSchemaError(error)) {
+      throw new Error(`Gagal menyimpan link Google Drive: ${error.message}`);
+    }
+  }
+
+  return safe;
+}
+
+/**
+ * Marks a participant's WA Foto Photobooth delivery status and broadcasts to other committee devices.
+ */
+export async function markWaFotoSent(participantId: string, sent = true): Promise<void> {
+  const current = getLocalWaFotoState().sentMap;
+  if (sent) {
+    current[participantId] = true;
+  } else {
+    delete current[participantId];
+  }
+  saveLocalWaFotoSentMap(current);
+
+  if (typeof BroadcastChannel !== 'undefined') {
+    try {
+      const bc = new BroadcastChannel(WA_FOTO_CHANNEL);
+      bc.postMessage({ type: 'sent', participantId, sent });
+      bc.close();
+    } catch {
+      // ignore
+    }
+  }
+
+  if (isSupabaseEnabled && supabase) {
+    const { error } = await supabase.from('pengaturan_sesi').upsert(
+      {
+        id: `${WA_FOTO_SENT_ROW_PREFIX}${participantId}`,
+        config: { sent, sentAt: sent ? new Date().toISOString() : '' },
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: 'id' }
+    );
+    if (error && !isMissingSchemaError(error)) {
+      throw new Error(`Gagal menyimpan status WA Foto: ${error.message}`);
+    }
+  }
+}
+
+/**
+ * Resets all WA Foto Photobooth sent statuses back to Belum Dikirim.
+ */
+export async function resetAllWaFotoStatus(participantIds: string[]): Promise<void> {
+  saveLocalWaFotoSentMap({});
+
+  if (typeof BroadcastChannel !== 'undefined') {
+    try {
+      const bc = new BroadcastChannel(WA_FOTO_CHANNEL);
+      bc.postMessage({ type: 'reset' });
+      bc.close();
+    } catch {
+      // ignore
+    }
+  }
+
+  if (!isSupabaseEnabled || !supabase || participantIds.length === 0) return;
+
+  const nowIso = new Date().toISOString();
+  const rows = participantIds.map((id) => ({
+    id: `${WA_FOTO_SENT_ROW_PREFIX}${id}`,
+    config: { sent: false, sentAt: '' },
+    updated_at: nowIso,
+  }));
+
+  const chunkSize = 100;
+  for (let i = 0; i < rows.length; i += chunkSize) {
+    const { error } = await supabase
+      .from('pengaturan_sesi')
+      .upsert(rows.slice(i, i + chunkSize), { onConflict: 'id' });
+    if (error && !isMissingSchemaError(error)) {
+      throw new Error(`Gagal mereset status WA Foto: ${error.message}`);
+    }
+  }
+}
+
+/**
+ * Subscribes to live WA Foto Photobooth status, scan summary & Drive URL updates across devices & tabs.
+ */
+export function subscribeWaFotoRealtime(handlers: {
+  onUrlChange: (driveUrl: string) => void;
+  onSentDelta: (participantId: string, sent: boolean) => void;
+  onScanChange?: (summary: DriveScanSummary | null) => void;
+  onReset: () => void;
+}): () => void {
+  let bc: BroadcastChannel | null = null;
+  if (typeof BroadcastChannel !== 'undefined') {
+    try {
+      bc = new BroadcastChannel(WA_FOTO_CHANNEL);
+      bc.onmessage = (event) => {
+        const msg = event.data as
+          | { type?: 'url'; driveUrl?: string }
+          | { type?: 'sent'; participantId?: string; sent?: boolean }
+          | { type?: 'scan'; scanSummary?: DriveScanSummary | null }
+          | { type?: 'reset' }
+          | undefined;
+        if (msg?.type === 'url' && typeof msg.driveUrl === 'string') {
+          handlers.onUrlChange(saveLocalWaFotoUrl(msg.driveUrl));
+        } else if (msg?.type === 'sent' && msg.participantId) {
+          handlers.onSentDelta(msg.participantId, Boolean(msg.sent));
+        } else if (msg?.type === 'scan') {
+          const parsed = parseDriveScanSummary(msg.scanSummary);
+          saveLocalWaFotoScan(parsed);
+          handlers.onScanChange?.(parsed);
+        } else if (msg?.type === 'reset') {
+          saveLocalWaFotoSentMap({});
+          handlers.onReset();
+        }
+      };
+    } catch {
+      bc = null;
+    }
+  }
+
+  if (!isSupabaseEnabled || !supabase) {
+    return () => {
+      bc?.close();
+    };
+  }
+
+  const client = supabase;
+  const channel = client
+    .channel(`wa-foto-live-${Math.random().toString(36).slice(2, 8)}`)
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'pengaturan_sesi' },
+      (payload) => {
+        const nextRow = payload.new as { id?: string; config?: unknown } | undefined;
+        if (!nextRow?.id) return;
+        if (nextRow.id === WA_FOTO_URL_ROW_ID) {
+          const rawUrl = (nextRow.config as { driveUrl?: unknown } | null)?.driveUrl;
+          if (typeof rawUrl === 'string' && rawUrl.trim()) {
+            handlers.onUrlChange(saveLocalWaFotoUrl(rawUrl));
+          }
+          return;
+        }
+        if (nextRow.id === WA_FOTO_SCAN_ROW_ID) {
+          const parsed = parseDriveScanSummary(nextRow.config);
+          saveLocalWaFotoScan(parsed);
+          handlers.onScanChange?.(parsed);
+          return;
+        }
+        if (nextRow.id.startsWith(WA_FOTO_SENT_ROW_PREFIX)) {
+          const pid = nextRow.id.slice(WA_FOTO_SENT_ROW_PREFIX.length);
+          const sent = Boolean((nextRow.config as { sent?: unknown } | null)?.sent);
+          const current = getLocalWaFotoState().sentMap;
+          if (sent) {
+            current[pid] = true;
+          } else {
+            delete current[pid];
+          }
+          saveLocalWaFotoSentMap(current);
+          handlers.onSentDelta(pid, sent);
+        }
+      }
+    )
+    .subscribe();
+
+  return () => {
+    bc?.close();
+    client.removeChannel(channel).catch(() => {});
+  };
+}
+

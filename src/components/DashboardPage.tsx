@@ -25,15 +25,23 @@ import {
   fetchGiftPickups,
   fetchParticipants,
   fetchSessionConfig,
+  fetchWaFotoState,
   getLocalGiftPickups,
   getLocalSessionConfig,
+  getLocalWaFotoState,
   isSupabaseEnabled,
+  markWaFotoSent,
+  resetAllWaFotoStatus,
   resetAllWaH5Status,
   saveSessionConfigAndSyncPeserta,
+  saveWaFotoDriveUrl,
+  saveWaFotoScan,
   subscribeGiftPickupsRealtime,
   subscribePesertaRealtime,
+  subscribeWaFotoRealtime,
   syncSheetsToSupabase,
 } from '../api/dataService';
+import type { DriveScanSummary } from '../api/googleDriveService';
 import type { GiftPickupMap, GiftPickupRecord, Participant, SessionConfigItem } from '../types';
 import { getCachedParticipants, setCachedParticipants } from '../utils/cache';
 import {
@@ -77,6 +85,13 @@ export function DashboardPage() {
     () => getLocalSessionConfig()
   );
   const [giftPickups, setGiftPickups] = useState<GiftPickupMap>(() => getLocalGiftPickups());
+  const [waFotoDriveUrl, setWaFotoDriveUrl] = useState<string>(() => getLocalWaFotoState().driveUrl);
+  const [waFotoSentMap, setWaFotoSentMap] = useState<Record<string, boolean>>(
+    () => getLocalWaFotoState().sentMap
+  );
+  const [waFotoScanSummary, setWaFotoScanSummary] = useState<DriveScanSummary | null>(
+    () => getLocalWaFotoState().scanSummary
+  );
   const [sessionDbReady, setSessionDbReady] = useState<boolean>(true);
   const [loading, setLoading] = useState<boolean>(() => getCachedParticipants() === null);
   const [refreshing, setRefreshing] = useState(false);
@@ -131,15 +146,19 @@ export function DashboardPage() {
       }
       try {
         await ensureWaH5BroadcastResetOnce();
-        const [list, sessionRes, giftRes] = await Promise.all([
+        const [list, sessionRes, giftRes, fotoRes] = await Promise.all([
           fetchParticipants(),
           fetchSessionConfig(),
           fetchGiftPickups(),
+          fetchWaFotoState(),
         ]);
         setParticipants(list);
         setSessionConfig(sessionRes.config);
         setSessionDbReady(sessionRes.dbSchemaReady);
         setGiftPickups(giftRes);
+        setWaFotoDriveUrl(fotoRes.driveUrl);
+        setWaFotoSentMap(fotoRes.sentMap);
+        setWaFotoScanSummary(fotoRes.scanSummary);
         setLastSyncedAt(formatNowWib());
         setError(null);
         if (mode === 'manual') {
@@ -192,6 +211,23 @@ export function DashboardPage() {
       });
     });
 
+    const unsubscribeFoto = subscribeWaFotoRealtime({
+      onUrlChange: (url) => setWaFotoDriveUrl(url),
+      onSentDelta: (participantId, sent) => {
+        setWaFotoSentMap((prev) => {
+          if (!sent) {
+            if (!(participantId in prev)) return prev;
+            const next = { ...prev };
+            delete next[participantId];
+            return next;
+          }
+          return { ...prev, [participantId]: true };
+        });
+      },
+      onScanChange: (summary) => setWaFotoScanSummary(summary),
+      onReset: () => setWaFotoSentMap({}),
+    });
+
     const pollMs = isSupabaseEnabled ? 30000 : 15000;
     const interval = window.setInterval(() => {
       if (document.visibilityState === 'visible') {
@@ -202,6 +238,7 @@ export function DashboardPage() {
     return () => {
       unsubscribe();
       unsubscribeGifts();
+      unsubscribeFoto();
       window.clearInterval(interval);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -313,6 +350,35 @@ ${quotedIds ? `\ndelete from public.peserta where id in (${quotedIds});` : ''}`;
       setCachedParticipants(next);
       return next;
     });
+  }, []);
+
+  const handleSaveWaFotoUrl = useCallback(async (url: string) => {
+    const saved = await saveWaFotoDriveUrl(url);
+    setWaFotoDriveUrl(saved);
+    return saved;
+  }, []);
+
+  const handleSetWaFotoSent = useCallback(async (id: string, sent: boolean) => {
+    setWaFotoSentMap((prev) => {
+      if (!sent) {
+        const next = { ...prev };
+        delete next[id];
+        return next;
+      }
+      return { ...prev, [id]: true };
+    });
+    await markWaFotoSent(id, sent);
+  }, []);
+
+  const handleResetAllWaFoto = useCallback(async () => {
+    const ids = Object.keys(waFotoSentMap);
+    await resetAllWaFotoStatus(ids);
+    setWaFotoSentMap({});
+  }, [waFotoSentMap]);
+
+  const handleSaveWaFotoScan = useCallback(async (summary: DriveScanSummary | null) => {
+    setWaFotoScanSummary(summary);
+    await saveWaFotoScan(summary);
   }, []);
 
   const handleUpdateLocalParticipant = useCallback((id: string, patch: Partial<Participant>) => {
@@ -747,6 +813,13 @@ ${quotedIds ? `\ndelete from public.peserta where id in (${quotedIds});` : ''}`;
               sessionDbReady={sessionDbReady}
               onSaveSessionConfig={handleSaveSessionConfig}
               onResetAllWaH5={handleResetAllWaH5}
+              waFotoDriveUrl={waFotoDriveUrl}
+              waFotoSentMap={waFotoSentMap}
+              waFotoScanSummary={waFotoScanSummary}
+              onSaveWaFotoUrl={handleSaveWaFotoUrl}
+              onSaveWaFotoScan={handleSaveWaFotoScan}
+              onSetWaFotoSent={handleSetWaFotoSent}
+              onResetAllWaFoto={handleResetAllWaFoto}
               onUpdateLocalParticipant={handleUpdateLocalParticipant}
             />
           )}

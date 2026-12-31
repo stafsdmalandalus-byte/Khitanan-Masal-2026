@@ -488,3 +488,40 @@ Wassalamu'alaikum warahmatullahi wabarakatuh.
 
   return `https://wa.me/${phone}?text=${encodeURIComponent(pesan)}`;
 }
+
+export const DEFAULT_PHOTOBOOTH_DRIVE_URL =
+  'https://drive.google.com/drive/folders/1bPTkEBicmV__qg0y65LvJ_zQYIzaOLDa?usp=drive_link';
+
+export function buildWhatsappFotoUrl(
+  peserta: Pick<Participant, 'id' | 'namaAnak' | 'wa' | 'noUrut'>,
+  driveUrl: string = DEFAULT_PHOTOBOOTH_DRIVE_URL
+): string {
+  const phone = normalizeWaPhone(peserta.wa);
+  const safeUrl = driveUrl.trim() || DEFAULT_PHOTOBOOTH_DRIVE_URL;
+  const formattedUrut = formatQueueNumber(peserta.noUrut);
+  const queueInfo =
+    formattedUrut !== '-'
+      ? ` (No. Urut: *${formattedUrut}* · ID: ${peserta.id})`
+      : ` (ID Peserta: ${peserta.id})`;
+
+  const pesan = `Assalamu'alaikum warahmatullahi wabarakatuh.
+
+Yth. Bapak/Ibu Wali dari ananda *${peserta.namaAnak}*${queueInfo},
+
+Jazakumullahu khairan atas kehadiran dan partisipasi Bapak/Ibu beserta ananda dalam kegiatan *Khitan Massal 2026* di Pesantren Islam Internasional Al-Andalus Putri.
+
+Doa kami, semoga ananda lekas pulih, senantiasa diberi kesehatan yang sempurna, serta tumbuh menjadi anak yang shalih dan berbakti kepada kedua orang tua. Aamiin.
+
+📸 *Dokumentasi / Hasil Foto Photobooth:*
+Berikut tautan Google Drive untuk melihat dan mengunduh foto kenang-kenangan ananda:
+👉 ${safeUrl}
+
+Silakan diunduh dan disimpan ke galeri HP Bapak/Ibu sebagai kenang-kenangan. Apabila ada foto yang belum tampak atau terkendala saat membuka tautan, silakan membalas pesan ini ya.
+
+Wassalamu'alaikum warahmatullahi wabarakatuh.
+*Panitia Khitan Massal 2026*
+*Pesantren Islam Internasional Al-Andalus Putri & Pemdes Balekambang*`;
+
+  return `https://wa.me/${phone}?text=${encodeURIComponent(pesan)}`;
+}
+
