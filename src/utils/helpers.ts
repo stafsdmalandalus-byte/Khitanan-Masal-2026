@@ -492,9 +492,16 @@ Wassalamu'alaikum warahmatullahi wabarakatuh.
 export const DEFAULT_PHOTOBOOTH_DRIVE_URL =
   'https://drive.google.com/drive/folders/1bPTkEBicmV__qg0y65LvJ_zQYIzaOLDa?usp=drive_link';
 
+export const DOCUMENTATION_IG_REEL_URL =
+  'https://www.instagram.com/reel/DhnjvNxyObx/?gwpx=MXM2eHJzeGViNWVnZw==';
+
+export const DOCUMENTATION_IG_REEL_EMBED_URL =
+  'https://www.instagram.com/reel/DhnjvNxyObx/embed/';
+
 export function buildWhatsappFotoUrl(
   peserta: Pick<Participant, 'id' | 'namaAnak' | 'wa' | 'noUrut'>,
-  driveUrl: string = DEFAULT_PHOTOBOOTH_DRIVE_URL
+  driveUrl: string = DEFAULT_PHOTOBOOTH_DRIVE_URL,
+  includeIgReel = true
 ): string {
   const phone = normalizeWaPhone(peserta.wa);
   const safeUrl = driveUrl.trim() || DEFAULT_PHOTOBOOTH_DRIVE_URL;
@@ -503,6 +510,13 @@ export function buildWhatsappFotoUrl(
     formattedUrut !== '-'
       ? ` (No. Urut: *${formattedUrut}* · ID: ${peserta.id})`
       : ` (ID Peserta: ${peserta.id})`;
+
+  const igReelBlock = includeIgReel
+    ? `
+
+🎬 *Cuplikan Video Dokumentasi Khitanan (Instagram):*
+👉 ${DOCUMENTATION_IG_REEL_URL}`
+    : '';
 
   const pesan = `Assalamu'alaikum warahmatullahi wabarakatuh.
 
@@ -514,7 +528,7 @@ Doa kami, semoga ananda lekas pulih, senantiasa diberi kesehatan yang sempurna, 
 
 📸 *Dokumentasi / Hasil Foto Photobooth:*
 Berikut tautan Google Drive untuk melihat dan mengunduh foto kenang-kenangan ananda:
-👉 ${safeUrl}
+👉 ${safeUrl}${igReelBlock}
 
 Silakan diunduh dan disimpan ke galeri HP Bapak/Ibu sebagai kenang-kenangan. Apabila ada foto yang belum tampak atau terkendala saat membuka tautan, silakan membalas pesan ini ya.
 

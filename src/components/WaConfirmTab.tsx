@@ -47,6 +47,7 @@ import {
 import type { Participant, SessionConfigItem, SessionId } from '../types';
 import {
   DEFAULT_PHOTOBOOTH_DRIVE_URL,
+  DOCUMENTATION_IG_REEL_URL,
   buildBalancedSessionConfig,
   buildWhatsappFotoUrl,
   buildWhatsappH5Url,
@@ -59,6 +60,7 @@ import {
   resolveParticipantSession,
 } from '../utils/helpers';
 import { ConfirmModal } from './ConfirmModal';
+import { InstagramReelCard } from './InstagramReelCard';
 import { useToast } from './ToastProvider';
 
 interface WaConfirmTabProps {
@@ -146,6 +148,7 @@ export function WaConfirmTab({
   const [scanningDrive, setScanningDrive] = useState(false);
   const [driveScanError, setDriveScanError] = useState<string | null>(null);
   const [usePersonalDriveLink, setUsePersonalDriveLink] = useState(true);
+  const [includeIgReelInWa, setIncludeIgReelInWa] = useState(true);
   const [showUnmatchedDrive, setShowUnmatchedDrive] = useState(false);
   const [manualPickMap, setManualPickMap] = useState<Record<string, string>>({});
 
@@ -458,6 +461,12 @@ export function WaConfirmTab({
 
   const handleCopyBroadcastFotoText = async () => {
     const safeUrl = draftFotoUrl.trim() || waFotoDriveUrl || DEFAULT_PHOTOBOOTH_DRIVE_URL;
+    const igReelBlock = includeIgReelInWa
+      ? `
+
+🎬 *Cuplikan Video Dokumentasi Khitanan (Instagram):*
+👉 ${DOCUMENTATION_IG_REEL_URL}`
+      : '';
     const text = `Assalamu'alaikum warahmatullahi wabarakatuh.
 
 Yth. Bapak/Ibu Wali Peserta *Khitan Massal 2026*,
@@ -468,7 +477,7 @@ Doa kami, semoga ananda lekas pulih, senantiasa diberi kesehatan yang sempurna, 
 
 📸 *Dokumentasi / Hasil Foto Photobooth:*
 Berikut tautan Google Drive untuk melihat dan mengunduh foto kenang-kenangan ananda:
-👉 ${safeUrl}
+👉 ${safeUrl}${igReelBlock}
 
 Silakan diunduh dan disimpan ke galeri HP Bapak/Ibu sebagai kenang-kenangan.
 
@@ -744,7 +753,7 @@ Wassalamu'alaikum warahmatullahi wabarakatuh.
       waMode === 'h5'
         ? buildWhatsappH5Url(peserta, assignedSession)
         : waMode === 'foto'
-          ? buildWhatsappFotoUrl(peserta, activeFotoUrl)
+          ? buildWhatsappFotoUrl(peserta, activeFotoUrl, includeIgReelInWa)
           : buildWhatsappUrl(peserta);
 
     const previousStatus = waMode === 'h5' ? peserta.statusWaH5 : peserta.statusWa;
@@ -1159,6 +1168,20 @@ Wassalamu'alaikum warahmatullahi wabarakatuh.
                 )}
               </div>
             )}
+          </div>
+
+          <div className="mt-3 flex flex-col gap-3">
+            <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700">
+              <input
+                type="checkbox"
+                checked={includeIgReelInWa}
+                onChange={(e) => setIncludeIgReelInWa(e.target.checked)}
+                className="h-3.5 w-3.5 rounded border-slate-300 text-[#004D40] focus:ring-[#004D40]"
+              />
+              <span>Sertakan link cuplikan video dokumentasi (Instagram Reel) di pesan WA Foto</span>
+            </label>
+
+            <InstagramReelCard compact />
           </div>
 
           <p className="mt-2.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] leading-relaxed text-amber-950">

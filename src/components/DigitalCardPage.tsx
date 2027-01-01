@@ -20,6 +20,7 @@ import type { CardData } from '../types';
 import { getCachedCard } from '../utils/cache';
 import { formatQueueNumber, formatUsia, isCheckedIn } from '../utils/helpers';
 import { AllLogosStrip } from './InstitutionLogo';
+import { InstagramReelCard } from './InstagramReelCard';
 import { useToast } from './ToastProvider';
 
 interface DigitalCardPageProps {
@@ -427,6 +428,10 @@ export function DigitalCardPage({ participantId }: DigitalCardPageProps) {
           <p className="text-center text-xs text-slate-500">
             Simpan kartu ini di galeri HP Anda agar mudah ditunjukkan meski tanpa koneksi internet.
           </p>
+
+          <div className="pt-2">
+            <InstagramReelCard />
+          </div>
         </div>
       </div>
 

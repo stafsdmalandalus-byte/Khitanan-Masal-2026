@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Delete, Lock, ShieldCheck } from 'lucide-react';
+import { Delete, ExternalLink, Film, Lock, ShieldCheck } from 'lucide-react';
+import { DOCUMENTATION_IG_REEL_URL } from '../utils/helpers';
 import { AllLogosStrip } from './InstitutionLogo';
 import { PWAInstallButton } from './PWAInstallButton';
 
@@ -175,8 +176,18 @@ export function PinLogin({ onSuccess }: PinLoginProps) {
         </div>
       </div>
 
-      <div className="mt-5 flex justify-center">
+      <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
         <PWAInstallButton />
+        <a
+          href={DOCUMENTATION_IG_REEL_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[#CBE5DD] bg-white px-3.5 py-2 text-xs font-bold text-[#004D40] shadow-2xs transition-colors hover:bg-[#ECF8F5]"
+        >
+          <Film className="h-3.5 w-3.5 text-[#DD2A7B]" />
+          <span>Cuplikan Dokumentasi (Reel IG)</span>
+          <ExternalLink className="h-3 w-3 opacity-70" />
+        </a>
       </div>
 
       <p className="mt-4 text-center text-xs text-slate-400">
